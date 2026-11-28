@@ -35,6 +35,12 @@ if errorlevel 1 (
 )
 if not exist .env (
   copy .env.example .env
+) else (
+  findstr /C:"DATABASE_URL=postgresql" .env >nul
+  if errorlevel 1 (
+    findstr /B "DATABASE_URL=" .env.example >> .env
+    echo Added missing DATABASE_URL to .env - your other settings were kept.
+  )
 )
 echo.
 echo Create the tables.
@@ -50,6 +56,10 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo.
+echo Fixing old tables, if any - this will ask for your Postgres password again.
+psql -U postgres -d buildathon -v ON_ERROR_STOP=0 -c "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO buildathon;" -c "GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO buildathon;" -c "ALTER TABLE IF EXISTS detections OWNER TO buildathon;" -c "ALTER TABLE IF EXISTS alerts OWNER TO buildathon;"
+echo Old tables fixed, if there were any.
 if not exist models (
   mkdir models
 )
