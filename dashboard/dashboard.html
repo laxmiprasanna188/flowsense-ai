@@ -1109,7 +1109,9 @@
       ? (live.hourly ? Number(live.hourly.total_detections) || 0 : today)
       : "—";
     document.getElementById("statAvg").innerHTML = (isLive() && dets.length) ? Math.round(avg * 100) + "<small>%</small>" : "—";
-    document.getElementById("statHigh").innerHTML = isLive() ? high + "<small> / " + dets.length + "</small>" : "—";
+    document.getElementById("statHigh").innerHTML = isLive() && live.endpointStatus.detections !== false
+      ? high + "<small> / " + dets.length + "</small>"
+      : "—";
     var activeAlerts = live.alerts.filter(function (a) { return String(pick(a, ["status", "state"]) || "active").toLowerCase() === "active"; }).length;
     document.getElementById("statAlerts").textContent = isLive() && live.endpointStatus.alerts !== false ? activeAlerts : "—";
     document.getElementById("statAlertsNote").textContent = isLive() && live.endpointStatus.alerts !== false ? "Require operator attention" : "Alert data unavailable";
@@ -1626,7 +1628,7 @@
         });
         live.cameras = Object.keys(byId).map(function (k) { return byId[k]; });
       } else {
-        live.cameras = null;
+        live.cameras = live.endpointStatus.camlist || live.endpointStatus.cameras ? [] : null;
       }
       if (results.detections) {
         live.detections = asArray(results.detections).map(normalizeDetection);
@@ -1660,9 +1662,9 @@
         updateCamStatus();
         drawAll();
         return true;
-      }).catch(function () {
+      }).catch(function (error) {
         live.endpointStatus.pipeline = false;
-        live.endpointErrors.pipeline = "Unavailable";
+        live.endpointErrors.pipeline = error && error.message ? error.message : "Request failed";
         live.pipelineControl = false; live.pipelineRunning = false;
         updateCamStatus();
         drawAll();
