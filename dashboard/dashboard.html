@@ -5,11 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
-<title>Detections Dashboard — Buildathon</title>
+<title>FlowSense AI — Traffic Intelligence</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   :root{
@@ -57,6 +56,16 @@
 
   .offline-note{display:inline-block;font-size:12.5px;font-weight:700;color:var(--red);background:var(--red-soft);border:1px solid var(--red);border-radius:999px;padding:6px 10px;margin:0 0 12px}
   .offline-note:empty{display:none}
+  .toast{position:fixed;right:22px;bottom:22px;z-index:50;max-width:min(420px,calc(100vw - 32px));padding:12px 15px;border:1px solid #33586a;border-radius:10px;background:#10283a;color:#e8f4fb;box-shadow:var(--shadow);font-size:12px}
+  .toast[hidden]{display:none}
+  .alert-drawer{position:fixed;inset:0 0 0 auto;width:min(440px,100%);height:100%;max-height:none;margin:0;padding:24px;border:0;border-left:1px solid var(--line);background:#0d1b2b;color:var(--ink);box-shadow:-18px 0 50px rgba(0,0,0,.32)}
+  .alert-drawer::backdrop{background:rgba(2,8,15,.66);backdrop-filter:blur(3px)}
+  .drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+  .drawer-head h2{margin:0;font-size:18px}
+  .drawer-content{display:grid;gap:15px;padding-top:20px}
+  .drawer-field{padding:12px;border:1px solid var(--line);border-radius:9px;background:#0a1725}
+  .drawer-field span{display:block;color:var(--ink-3);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+  .drawer-field strong,.drawer-field p{display:block;margin:5px 0 0;color:var(--ink);font-size:13px;font-weight:600;overflow-wrap:anywhere}
 
   .local-controls{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);margin-bottom:16px}
   .local-btns{display:flex;flex-wrap:wrap;gap:10px}
@@ -287,206 +296,438 @@
   .alert-form .hint{font-size:12.5px;color:var(--ink-3);margin:0}
 
   footer{margin-top:16px;padding-top:16px;border-top:1px solid var(--line);color:var(--ink-3);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+
+  :root{
+    color-scheme:dark;
+    --bg:#08121f;--surface:#0e1b2b;--surface-2:#132438;
+    --ink:#edf5fc;--ink-2:#a5b7c8;--ink-3:#75899c;--line:#22364b;
+    --teal:#31d5cf;--teal-soft:#113b42;
+    --amber:#f0b765;--amber-soft:#3c3020;
+    --red:#ff7f83;--red-soft:#40252d;
+    --shadow:0 12px 32px rgba(0,0,0,.18);--radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{min-width:320px;background:var(--bg);color:var(--ink);font-size:14px}
+  .app-shell{min-height:100vh;display:grid;grid-template-columns:244px minmax(0,1fr)}
+  .sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:23px 15px 16px;background:#0a1725;border-right:1px solid var(--line);z-index:20}
+  .brand{display:flex;align-items:center;gap:11px;padding:0 10px 24px}
+  .brand-mark{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:var(--teal);color:#08202a}
+  .brand-mark svg{width:21px;height:21px}
+  .brand-copy strong{display:block;font-size:15px;letter-spacing:-.03em}
+  .brand-copy span{display:block;margin-top:2px;color:var(--ink-3);font-size:10px;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+  .nav-label{padding:10px 11px 8px;color:#687f94;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+  .side-nav{display:grid;gap:4px}
+  .nav-item{width:100%;display:flex;align-items:center;gap:11px;border:1px solid transparent;border-radius:9px;padding:10px 11px;background:transparent;color:#a6b8c8;text-align:left;font:inherit;font-weight:600;cursor:pointer;transition:background .16s ease,color .16s ease,border-color .16s ease}
+  .nav-item svg{width:17px;height:17px;flex:none;stroke:currentColor}
+  .nav-item:hover{background:#122438;color:var(--ink)}
+  .nav-item.active{color:var(--teal);background:#102b38;border-color:#1a4350}
+  .nav-item:focus-visible,.icon-btn:focus-visible,.btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  .sidebar-foot{margin-top:auto;padding:14px 10px 2px;border-top:1px solid var(--line);color:var(--ink-3);font-size:11px;line-height:1.55}
+  .sidebar-foot strong{display:block;color:var(--ink-2);font-size:12px}
+  .workspace{min-width:0}
+  .topbar{position:sticky;top:0;z-index:15;min-height:72px;display:flex;align-items:center;gap:16px;padding:12px clamp(18px,3vw,40px);background:rgba(8,18,31,.91);border-bottom:1px solid rgba(34,54,75,.8);backdrop-filter:blur(16px)}
+  .sidebar-toggle{flex:none}
+  .top-page-title{min-width:145px;color:var(--ink);font-size:13px;font-weight:700;white-space:nowrap}
+  .mobile-brand{display:none;align-items:center;gap:8px;font-weight:800;white-space:nowrap}
+  .top-search{position:relative;flex:1;max-width:460px}
+  .top-search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--ink-3);pointer-events:none}
+  .top-search input{width:100%;height:40px;padding:0 14px 0 39px;border:1px solid var(--line);border-radius:9px;background:#0d1a29;color:var(--ink);font:inherit}
+  .top-search input::placeholder{color:#71869a}
+  .top-search input:focus{outline:2px solid rgba(49,213,207,.35);border-color:#3a8b8b}
+  .top-actions{margin-left:auto;display:flex;align-items:center;gap:12px}
+  .system-state{display:flex;align-items:center;gap:8px;color:var(--ink-2);font-size:12px;font-weight:600;white-space:nowrap}
+  .icon-btn{position:relative;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:#0e1b2b;color:var(--ink-2);cursor:pointer}
+  .icon-btn svg{width:17px;height:17px;stroke:currentColor}
+  .icon-btn:hover{color:var(--teal);border-color:#37636e}
+  .notification-count{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;display:grid;place-items:center;border:2px solid var(--bg);border-radius:99px;background:#e57578;color:#fff;font-size:9px;font-weight:800}
+  .profile-chip{display:flex;align-items:center;gap:9px;padding-left:13px;border-left:1px solid var(--line)}
+  .profile-avatar{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#213b50;color:#bce9e7;font-size:11px;font-weight:800}
+  .profile-copy strong{display:block;font-size:12px}
+  .profile-copy span{display:block;color:var(--ink-3);font-size:10px}
+  .content{max-width:1600px;margin:0 auto;padding:29px clamp(18px,3vw,40px) 42px}
+  .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
+  .eyebrow{margin:0 0 7px;color:var(--teal);font-size:10px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}
+  .page-head h1{margin:0;font-size:clamp(23px,3vw,30px);font-weight:700;letter-spacing:-.045em}
+  .page-head p{margin:6px 0 0;color:var(--ink-2);font-size:13px}
+  .page-actions{display:flex;align-items:center;gap:9px}
+  .updated{color:var(--ink-3);font-size:11px;white-space:nowrap}
+  .offline-note{display:block;width:fit-content;margin:0 0 18px;padding:8px 11px;background:#261e20;border-color:#574044;color:#ffb6b9;border-radius:8px;font-size:12px}
+  .offline-note:empty{display:none}
+  .page-view[hidden]{display:none!important}
+  .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 18px}
+  .stat{position:relative;min-width:0;padding:17px 18px;background:linear-gradient(145deg,#102034,#0d1a2a);border-color:#20344a;border-radius:12px;box-shadow:none}
+  .stat:before{content:"";position:absolute;left:0;top:17px;bottom:17px;width:2px;border-radius:2px;background:#3cc9c4}
+  .stat .label{margin-bottom:11px;color:#8da2b5;font-size:10px;letter-spacing:.11em}
+  .stat .value{font-size:27px;font-weight:700;letter-spacing:-.04em}
+  .stat .note{margin-top:7px;color:#7e93a7;font-size:11px}
+  .dashboard-grid,.split-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,.9fr);gap:15px;align-items:start}
+  .column{display:grid;gap:15px;min-width:0}
+  .panel{min-width:0;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:none}
+  .panel-head{min-height:55px;align-items:center;padding:15px 17px 11px}
+  .panel-head h2{font-size:14px;font-weight:700;letter-spacing:-.01em}
+  .panel-head .count{color:var(--ink-3);font-size:11px}
+  .panel-head a{color:var(--teal);font-size:11px;font-weight:700;text-decoration:none}
+  .panel-head a:hover{text-decoration:underline}
+  .charts{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 15px 15px}
+  .chart-block{min-width:0;padding:13px;background:#0b1827;border-color:#1b3044;border-radius:10px}
+  .chart-block h3{margin-bottom:11px;color:#d9e5ee;font-size:11px;font-weight:700}
+  .bar-row{grid-template-columns:minmax(48px,72px) 1fr 30px;gap:8px;padding:5px 0;font-size:10px}
+  .bar-row.wide{grid-template-columns:minmax(85px,135px) 1fr 30px}
+  .bar-label{color:#99adbf}
+  .bar-track{height:7px;background:#1a2b3c;border-radius:6px}
+  .bar-fill{background:linear-gradient(90deg,#1b9ca4,#31d5cf);border-radius:6px;transition:width .35s ease}
+  .bar-val{color:#d9e5ee;font-size:10px}
+  .chart-empty,.empty{color:var(--ink-2)}
+  .empty{padding:32px 18px}
+  .empty strong{color:var(--ink);font-size:14px}
+  .empty p{margin:5px 0 0;font-size:12px}
+  .panel .rows{padding:3px 14px 10px}
+  .row{grid-template-columns:auto minmax(0,1fr);gap:7px 12px;padding:12px 7px;border-color:#1d3043}
+  .row:hover,.cam:hover{background:#122337}
+  .row .plate{border-color:#718393}
+  .row .plate .ind{background:#24446c}
+  .row .time{font-size:11px}
+  .row .cam-name{font-size:12px}
+  .row-line2{margin-top:6px}
+  .row .conf-bar{background:#1b2c3d}
+  .row-detail{background:#0b1827}
+  .row-detail dt{color:#8298ac}
+  .cam-list{padding:3px 14px 14px;gap:7px}
+  .cam{align-items:center;padding:10px 11px;border-color:#203348;border-radius:9px}
+  .cam .name{font-size:12px}
+  .cam .loc,.cam .meta{font-size:10px}
+  .cam .badge{font-size:9px}
+  .map-box{padding:0 16px 16px}
+  #map{height:360px;background:#0b1827;border-color:#1b3044;filter:saturate(.72) brightness(.82)}
+  .map-pin{width:15px;height:15px}
+  .map-pin.on{background:#31d5cf}
+  .map-pin.off{background:#ff7f83}
+  .cam-box{padding:0 17px 17px}
+  .cam-label{color:var(--ink-2);font-size:11px}
+  .cam-dropdown-btn,.cam-select{background:#0b1827;border-color:#26394d;color:var(--ink);font-size:12px}
+  .cam-dropdown-list{background:#112136;border-color:var(--line)}
+  .cam-dropdown-list li{font-size:12px}
+  .cam-dropdown-list li:hover{background:#1a3045}
+  .cam-btns .btn{min-height:40px}
+  .cam-status{display:block;background:#0b1827;border-color:#26394d;color:var(--ink-2);font-size:11px}
+  .spotted-count{color:var(--ink-2);font-size:11px}
+  .spotted-list{max-height:230px;overflow:auto}
+  .spotted-list li{border-color:var(--line);font-size:11px}
+  .btn{min-height:39px;padding:9px 13px;border-color:var(--teal);background:var(--teal);color:#07202a;font-size:12px}
+  .btn:hover{background:#55e3dc}
+  .btn.secondary{border-color:#2a4054;background:#132438;color:#dbe7ef}
+  .btn.secondary:hover{border-color:#527286;background:#1a3044}
+  .btn.danger{border-color:#543139;background:#2c1d25;color:#ffb7ba}
+  .btn:disabled{opacity:.5}
+  .controls{align-items:center;margin:0 0 13px}
+  .search input{min-height:40px;border-color:var(--line);background:#0b1827;color:var(--ink);font-size:12px}
+  .search input:focus{outline-color:var(--teal)}
+  .pills button{min-height:33px;padding:6px 11px;background:#0e1b2b;color:var(--ink-2);border-color:var(--line);font-size:10px}
+  .pills button[aria-pressed=true]{background:#12333d;border-color:#23616a;color:var(--teal)}
+  .grid{grid-template-columns:minmax(0,1fr);gap:15px}
+  .top-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-bottom:15px}
+  .side{gap:15px}
+  .region-bar{padding:16px;background:var(--surface);border-color:var(--line);box-shadow:none}
+  .region-bar-top .region-copy strong{font-size:13px}
+  .region-bar-top .region-copy span{font-size:11px}
+  .region-option{min-height:100px;padding:13px;background:#0b1827;color:var(--ink)}
+  .region-option[aria-pressed=true]{background:#102c38;border-color:#24656b}
+  .region-city{font-size:18px}
+  .region-meta{color:var(--ink-2);font-size:11px}
+  .region-state{font-size:9px}
+  .region-check{width:18px;height:18px;background:#102033}
+  .region-option[aria-pressed=true] .region-check{color:#08202a}
+  .cam-badge{background:#122438;border-color:#26394d;color:var(--ink-2);font-size:10px}
+  .plate-badge{background:#e8eef3;color:#142332}
+  .tracker{border-color:#24545e}
+  .tracker-sub{color:var(--ink-2);font-size:12px}
+  .tracker-body{padding-top:10px}
+  .track-form input,.alert-form input{background:#0b1827;border-color:#26394d;color:var(--ink);font-size:12px}
+  .track-form input{min-height:43px}
+  .track-form .btn{min-height:43px}
+  .track-chips{font-size:10px}
+  .track-chips button{background:#132438;color:var(--ink);border-color:var(--line);font-size:10px}
+  .track-summary,.chart-block{background:#0b1827}
+  .track-summary{border:1px solid var(--line)}
+  .track-stats .ts span{font-size:9px}
+  .track-stats .ts b{font-size:14px}
+  .route-node .r-cam{font-size:11px}
+  .traj-steps .t-cam{font-size:12px}
+  .traj-steps .t-sub,.traj-steps .t-time{font-size:10px}
+  .alert-list{max-height:none;padding:2px 15px 13px;gap:8px}
+  .alert-item{padding:11px 12px;background:#0b1827;border-color:#203348;border-radius:9px}
+  .alert-item .a-plate{font-size:12px}
+  .alert-item .a-reason{font-size:11px}
+  .alert-item .a-meta{font-size:10px}
+  .alert-details{margin-top:7px;color:var(--ink-2);font-size:10px}
+  .alert-details summary{cursor:pointer;font-weight:700}
+  .alert-details .a-meta{line-height:1.55}
+  .alert-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+  .alert-actions .btn{min-height:32px;padding:6px 10px;font-size:10px}
+  .alert-form{padding:0 15px 15px;gap:8px}
+  .alert-form input{min-height:39px}
+  .alert-form .hint{font-size:11px}
+  .badge{font-size:9px}
+  .badge.on,.badge.resolved{background:#11343a;color:#61d6d1}
+  .badge.off,.badge.active{background:#3a242b;color:#ff9da1}
+  .badge.ack{background:#392e20;color:#efc274}
+  .status-line{font-size:11px}
+  .health-list{display:grid;gap:8px;padding:0 16px 16px}
+  .health-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:#0b1827}
+  .health-row strong{display:block;font-size:11px}
+  .health-row span{display:block;margin-top:3px;color:var(--ink-3);font-size:10px}
+  .settings-form{display:grid;gap:12px;padding:0 17px 17px}
+  .settings-form label{display:grid;gap:6px;color:var(--ink-2);font-size:11px;font-weight:700}
+  .settings-form input{width:100%;min-height:40px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#0b1827;color:var(--ink);font:inherit;font-size:12px}
+  .settings-form p{margin:0;color:var(--ink-3);font-size:11px}
+  .alert-filters{display:flex;flex-wrap:wrap;gap:7px;padding:0 15px 12px}
+  .alert-filters button{min-height:31px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;background:#0b1827;color:var(--ink-2);font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+  .alert-filters button[aria-pressed=true]{border-color:#23616a;background:#12333d;color:var(--teal)}
+  .list-foot{padding:0 17px 14px;color:var(--ink-3);font-size:10px}
+  footer{color:var(--ink-3);font-size:10px}
+  @media(max-width:1100px){
+    .app-shell{grid-template-columns:210px minmax(0,1fr)}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:1023px){
+    .app-shell{display:block}
+    .sidebar{position:sticky;top:0;width:100%;height:auto;padding:10px 12px 8px;border-right:0;border-bottom:1px solid var(--line)}
+    .brand{display:none}
+    .nav-label,.sidebar-foot{display:none}
+    .side-nav{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin}
+    .nav-item{width:auto;min-width:max-content;gap:7px;padding:8px 10px;font-size:11px}
+    .nav-item svg{width:15px;height:15px}
+    .topbar{position:relative;min-height:62px;padding:10px 16px;gap:10px}
+    .sidebar-toggle,.top-page-title{display:none}
+    .mobile-brand{display:flex;font-size:13px}
+    .mobile-brand .brand-mark{width:28px;height:28px;border-radius:8px}
+    .mobile-brand .brand-mark svg{width:17px;height:17px}
+    .top-search{max-width:none}
+    .top-search input{height:36px}
+    .top-actions{gap:8px}
+    .profile-copy{display:none}
+    .profile-chip{padding-left:8px}
+    .system-state{display:none}
+    .split-grid{grid-template-columns:minmax(0,1fr)}
+    .content{padding:22px 15px 30px}
+    .page-head{align-items:flex-start;flex-direction:column;margin-bottom:17px}
+    .page-actions{flex-wrap:wrap}
+    .dashboard-grid,.split-grid{grid-template-columns:minmax(0,1fr)}
+    .top-row{grid-template-columns:1fr}
+    #map{height:300px}
+  }
+  @media(max-width:480px){
+    .topbar{flex-wrap:wrap}
+    .mobile-brand{order:0}
+    .top-actions{order:1}
+    .top-search{order:2;flex-basis:100%}
+    .stats{gap:9px}
+    .stat{padding:14px 13px}
+    .stat .value{font-size:23px}
+    .charts{grid-template-columns:1fr}
+    .page-head h1{font-size:24px}
+    .updated{white-space:normal}
+  }
+  .app-shell.sidebar-collapsed{grid-template-columns:74px minmax(0,1fr)}
+  .app-shell.sidebar-collapsed .sidebar{padding-right:10px;padding-left:10px}
+  .app-shell.sidebar-collapsed .brand{justify-content:center;padding-right:0;padding-left:0}
+  .app-shell.sidebar-collapsed .brand-copy,.app-shell.sidebar-collapsed .nav-label,.app-shell.sidebar-collapsed .nav-item:not(.active){font-size:0}
+  .app-shell.sidebar-collapsed .brand-copy,.app-shell.sidebar-collapsed .sidebar-foot{display:none}
+  .app-shell.sidebar-collapsed .nav-item{justify-content:center;gap:0;font-size:0;padding:11px 8px}
+  .app-shell.sidebar-collapsed .nav-item svg{width:18px;height:18px}
+  .app-shell.sidebar-collapsed .side-nav{gap:7px}
+  @media(max-width:1023px){.app-shell.sidebar-collapsed{display:block}.app-shell.sidebar-collapsed .sidebar{padding:10px 12px 8px}}
+  @media(prefers-reduced-motion:reduce){
+    *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-
-  <header class="top">
-    <div class="top-meta">
-      <span class="pill"><span class="dot off" id="sourceDot"></span> <span id="sourcePill">Not running</span></span>
-      <span class="pill"><span class="dot off" id="onlineDot"></span> <span id="onlinePill">0 of 11 cameras online</span></span>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Main navigation">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17.5 8.5 6l3.5 8 3-5 5 8.5"/><path d="M3 21h18"/></svg></span>
+      <span class="brand-copy"><strong>FlowSense AI</strong><span>Traffic intelligence</span></span>
     </div>
-  </header>
+    <div class="nav-label">Workspace</div>
+    <nav class="side-nav">
+      <button class="nav-item active" type="button" data-view-target="dashboard" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg>Dashboard</button>
+      <button class="nav-item" type="button" data-view-target="records"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M8 4h11a2 2 0 0 1 2 2v14H8a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M5 8h13M10 12h7M10 16h5"/></svg>Detection Records</button>
+      <button class="nav-item" type="button" data-view-target="cameras"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Camera Network</button>
+      <button class="nav-item" type="button" data-view-target="analytics"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/></svg>Analytics</button>
+      <button class="nav-item" type="button" data-view-target="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M8 11h6"/></svg>Vehicle Search</button>
+      <button class="nav-item" type="button" data-view-target="alerts"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>Alert Center</button>
+    </nav>
+    <div class="nav-label">System</div>
+    <nav class="side-nav">
+      <button class="nav-item" type="button" data-view-target="health"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M3 12h4l2.2-6 4.1 12 2.2-6H21"/><circle cx="12" cy="12" r="9"/></svg>System Health</button>
+      <button class="nav-item" type="button" data-view-target="settings"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" transform="translate(-1 -1) scale(.92)"/></svg>Settings</button>
+    </nav>
+    <div class="sidebar-foot"><strong>FlowSense operations</strong>Live traffic monitoring workspace</div>
+  </aside>
 
-  <p class="offline-note" id="offlineBanner">Backend not running — double-click run.bat</p>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="mobile-brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17.5 8.5 6l3.5 8 3-5 5 8.5"/><path d="M3 21h18"/></svg></span>FlowSense</div>
+      <button class="icon-btn sidebar-toggle" type="button" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/><path d="M9 5v14"/></svg></button>
+      <div class="top-page-title" id="topPageTitle">Dashboard</div>
+      <label class="top-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input type="search" id="searchInput" placeholder="Search a plate or press Enter to track" aria-label="Search plates and detection records" />
+      </label>
+      <div class="top-actions">
+        <span class="system-state"><span class="dot off" id="sourceDot"></span><span id="sourcePill">Connecting</span></span>
+        <button class="icon-btn" type="button" id="refreshBtn" aria-label="Reconnect to backend" title="Refresh live data"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/></svg></button>
+        <button class="icon-btn" type="button" data-view-target="alerts" aria-label="Open alert center" title="Alert center"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden></span></button>
+        <div class="profile-chip" aria-label="Current workspace">
+          <span class="profile-avatar" aria-hidden="true">FS</span><span class="profile-copy"><strong>Operations</strong><span>Workspace</span></span>
+        </div>
+      </div>
+    </header>
 
-<section class="local-controls" aria-label="Camera controls">
-    <div class="local-btns">
-      <button type="button" class="btn-big btn-run" id="runBtn">▶ Run</button>
-      <button type="button" class="btn-big btn-stop" id="stopBtn">■ Stop</button>
-      <button type="button" class="btn-big btn-refresh" id="refreshBtn">↻ Reconnect</button>
-    </div>
-    <p class="local-msg" id="localMsg"></p>
-  </section>
+    <main class="content">
+      <p class="offline-note" id="offlineBanner">Backend unavailable — check that the local API is running, then reconnect.</p>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+      <dialog class="alert-drawer" id="alertDrawer" aria-labelledby="drawerPlate">
+        <div class="drawer-head"><div><p class="eyebrow">Alert details</p><h2 id="drawerPlate">—</h2></div><button class="icon-btn" type="button" id="closeAlertDrawer" aria-label="Close alert details">×</button></div>
+        <div class="drawer-content"><div class="drawer-field"><span>Status</span><strong id="drawerStatus">—</strong></div><div class="drawer-field"><span>Type</span><strong id="drawerType">—</strong></div><div class="drawer-field"><span>Camera</span><strong id="drawerCamera">—</strong></div><div class="drawer-field"><span>Created</span><strong id="drawerCreated">—</strong></div><div class="drawer-field"><span>Message</span><p id="drawerMessage">—</p></div></div>
+      </dialog>
 
-  <div class="top-row">
-<section class="panel" aria-label="Camera">
-        <div class="panel-head"><h2>Camera</h2><span class="count">On-demand</span></div>
-        <div class="cam-box">
-          <label class="cam-label" for="camSelectBtn">Accessing camera</label>
-          <div class="cam-dropdown" id="camDropdown">
-            <button type="button" class="cam-dropdown-btn" id="camSelectBtn" aria-haspopup="listbox" aria-expanded="false"><span class="dot on" id="camSelectDot"></span><span><span class="cam-id" id="camSelectId">HYD01</span> &middot; <span id="camSelectName">Hitech City</span></span><span class="cam-dropdown-arrow" aria-hidden="true">&#9662;</span></button>
-            <ul class="cam-dropdown-list" id="camSelectList" role="listbox" hidden></ul>
+      <section class="page-view" id="view-dashboard" data-page-view="dashboard">
+        <div class="page-head">
+          <div><p class="eyebrow">Traffic intelligence / overview</p><h1>City overview</h1><p id="regionHeading">Telangana — Hyderabad</p></div>
+          <div class="page-actions"><span class="updated" id="updatedAt">Waiting for live data</span></div>
+        </div>
+        <div class="region-bar" aria-label="Choose region">
+          <div class="region-bar-top"><div class="region-copy"><strong id="regionSub">Select a city to filter camera and detection records.</strong></div><span class="region-live"><span class="dot" id="regionDot"></span><span id="regionLiveText">Not connected</span></span></div>
+          <div class="region-switch" role="group" aria-label="Filter by city">
+            <button type="button" class="region-option" data-region="telangana" aria-pressed="true"><span class="region-option-top"><span class="region-state">Telangana</span><span class="region-check" aria-hidden="true">✓</span></span><span class="region-city">Hyderabad</span><span class="region-meta">Hitech City · Gachibowli · Charminar and more</span><span class="region-foot"><span class="plate-badge">TS</span><span class="cam-badge" id="telanganaCameraCount">Camera data unavailable</span></span></button>
+            <button type="button" class="region-option" data-region="odisha" aria-pressed="false"><span class="region-option-top"><span class="region-state">Odisha</span><span class="region-check" aria-hidden="true">✓</span></span><span class="region-city">Bhubaneswar</span><span class="region-meta">Patia · Jaydev Vihar · KIIT Square</span><span class="region-foot"><span class="plate-badge">OD</span><span class="cam-badge" id="odishaCameraCount">Camera data unavailable</span></span></button>
           </div>
-          <p class="access-label" id="accessingLabel">Accessing: HYD01 · Hitech City</p>
-          <div class="cam-btns">
-            <button type="button" class="btn" id="startCamBtn">Start Camera</button>
-            <button type="button" class="btn secondary" id="stopCamBtn">Stop Camera</button>
+        </div>
+        <section class="stats" aria-label="Live detection summary">
+          <div class="stat"><p class="label">Total detections</p><p class="value" id="statVehicles">—</p><p class="note">Recognized events</p></div>
+          <div class="stat"><p class="label">Active cameras</p><p class="value" id="statOnline">—</p><p class="note" id="onlinePill">Waiting for camera status</p></div>
+          <div class="stat"><p class="label">Offline cameras</p><p class="value" id="statOffline">—</p><p class="note">From registered camera status</p></div>
+          <div class="stat"><p class="label">Active alerts</p><p class="value" id="statAlerts">—</p><p class="note" id="statAlertsNote">Current active alerts</p></div>
+          <div class="stat"><p class="label">Detections today</p><p class="value" id="statToday">—</p><p class="note">Available feed records</p></div>
+          <div class="stat"><p class="label">Unique plates</p><p class="value" id="statPlates">—</p><p class="note">In the current feed</p></div>
+          <div class="stat"><p class="label">Average confidence</p><p class="value" id="statAvg">—</p><p class="note">Recognized detections</p></div>
+          <div class="stat"><p class="label">High confidence</p><p class="value" id="statHigh">—</p><p class="note">77% and above</p></div>
+        </section>
+        <div class="dashboard-grid">
+          <div class="column">
+            <section class="panel">
+              <div class="panel-head"><h2>Hourly traffic</h2><span class="count">Today · all registered cameras</span></div>
+              <div class="charts"><div class="chart-block" style="grid-column:1/-1"><h3>Recognized vehicles by hour</h3><div class="bars" id="hourlyChart"></div></div><div class="chart-block" style="grid-column:1/-1"><h3>Vehicle category distribution</h3><div class="bars" id="vehicleTypeChart"></div></div></div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>Latest detections</h2><button class="btn secondary" type="button" data-view-target="records">View records</button></div>
+              <ul class="rows" id="dashboardRows"></ul>
+              <div class="empty" id="dashboardEmpty" hidden><strong>No detections to show</strong><p>Live detection records will appear here when available.</p></div>
+            </section>
           </div>
-          <p class="cam-status" id="camStatus">Camera stopped.</p>
-          <p class="spotted-count" id="camSpottedCount">Vehicles spotted on this camera: 0</p>
-          <ul class="spotted-list" id="camSpottedList"></ul>
-          <p class="map-note" id="camSpottedHint">Pick a camera, tap Start Camera here, then hold a plate up. Spotted vehicles for this camera show here. Tap Alert on a vehicle to make an alert for it, and Stop Camera here to stop it.</p>
+          <div class="column">
+            <section class="panel">
+              <div class="panel-head"><h2>Camera network</h2><button class="btn secondary" type="button" data-view-target="cameras">Manage cameras</button></div>
+              <ul class="cam-list" id="camList"></ul>
+              <div class="empty" id="cameraEmpty" hidden><strong>Camera status unavailable</strong><p>Connect to the backend to load registered cameras.</p></div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>Open alerts</h2><button class="btn secondary" type="button" data-view-target="alerts">View alert center</button></div>
+              <ul class="alert-list" id="dashboardAlerts"></ul>
+              <div class="empty" id="dashboardAlertsEmpty" hidden><strong>No open alerts</strong><p>New alerts will be listed here.</p></div>
+            </section>
+          </div>
         </div>
       </section>
-<section class="panel" aria-label="Alerts">
-        <div class="panel-head"><h2>Alerts</h2><span class="count" id="alertsCount">0</span></div>
-        <ul class="alert-list" id="alertList"></ul>
-        <div class="alert-form">
-          <input type="text" id="alertPlateInput" placeholder="Plate for new alert" aria-label="Plate for new alert" style="text-transform:uppercase" />
-          <input type="text" id="alertReasonInput" placeholder="Reason — e.g. Watchlist" aria-label="Alert reason" />
-          <button type="button" class="btn" id="createAlertBtn">Create alert</button>
-          <p class="hint" id="alertFormHint"></p>
+
+      <section class="page-view" id="view-records" data-page-view="records" hidden>
+        <div class="page-head"><div><p class="eyebrow">Detection Records</p><h1>Detection records</h1><p>Review recognized plates, confidence, camera, and event time.</p></div><div class="page-actions"><span class="updated" id="feedCount">Waiting for data</span><button type="button" class="btn secondary" id="clearAllBtn">Clear records</button></div></div>
+        <div class="controls"><div class="pills" id="camPills" role="group" aria-label="Filter by camera"></div></div>
+        <section class="panel" aria-label="Detection records">
+          <ul class="rows" id="rows"></ul>
+          <div class="empty" id="emptyState"><strong>Waiting for detection records</strong><p>Connect to the backend to load real detection data.</p></div>
+          <div class="list-foot"><button type="button" class="btn secondary" id="loadMoreBtn" hidden>Load more records</button></div>
+          <p class="list-foot">Most recent records first. Select a row to inspect event details.</p>
+        </section>
+      </section>
+
+      <section class="page-view" id="view-cameras" data-page-view="cameras" hidden>
+        <div class="page-head"><div><p class="eyebrow">Network operations</p><h1>Camera network</h1><p>Inspect registered camera locations and control the active detection pipeline.</p></div><div class="page-actions"><span class="updated" id="mapCount">Camera locations</span></div></div>
+        <div class="split-grid">
+          <div class="column">
+            <section class="panel"><div class="panel-head"><h2>Camera locations</h2><span class="count">Select a marker to filter records</span></div><div class="map-box"><div id="map"></div><div style="margin-top:10px"><button type="button" class="btn secondary" id="showAllBtn">Show all cameras</button></div></div></section>
+            <section class="panel"><div class="panel-head"><h2>Registered cameras</h2><span class="count" id="camCityLabel">All regions</span></div><ul class="cam-list" id="cameraFullList"></ul><div class="empty" id="cameraNetworkEmpty" hidden><strong>No camera data available</strong><p>Reconnect to load camera status from the API.</p></div></section>
+          </div>
+          <div class="column">
+            <section class="panel"><div class="panel-head"><h2>Pipeline control</h2><span class="count">On-demand</span></div><div class="cam-box">
+              <label class="cam-label" for="camSelectBtn">Camera source</label>
+              <div class="cam-dropdown" id="camDropdown"><button type="button" class="cam-dropdown-btn" id="camSelectBtn" aria-haspopup="listbox" aria-expanded="false"><span class="dot" id="camSelectDot"></span><span><span class="cam-id" id="camSelectId">—</span> &middot; <span id="camSelectName">Select a camera</span></span><span class="cam-dropdown-arrow" aria-hidden="true">&#9662;</span></button><ul class="cam-dropdown-list" id="camSelectList" role="listbox" hidden></ul></div>
+              <p class="access-label" id="accessingLabel">Select a registered camera.</p>
+              <div class="cam-btns"><button type="button" class="btn" id="startCamBtn">Start pipeline</button><button type="button" class="btn secondary" id="stopCamBtn">Stop pipeline</button></div>
+              <p class="cam-status" id="camStatus">Pipeline status unavailable.</p>
+              <p class="spotted-count" id="camSpottedCount">Vehicles spotted: —</p><ul class="spotted-list" id="camSpottedList"></ul>
+              <p class="map-note" id="camSpottedHint">Starting the pipeline uses the selected camera source. Stopping it will end the active pipeline.</p>
+            </div></section>
+          </div>
         </div>
       </section>
-  </div>
 
-  <div class="region-bar" aria-label="Choose region">
-    <div class="region-bar-top">
-      <div class="region-copy">
-        <strong id="regionHeading">Telangana — Hyderabad</strong>
-        <span id="regionSub">Showing TS plates from Hitech City, Gachibowli, Secunderabad, Charminar &amp; more.</span>
-      </div>
-      <span class="region-live"><span class="dot pulse" aria-hidden="true"></span> <span id="regionLiveText"></span></span>
-    </div>
-    <div class="region-switch" role="region" aria-label="Switch city">
-      <button type="button" class="region-option" data-region="telangana" aria-pressed="true">
-        <span class="region-option-top"><span class="region-state">Telangana</span><span class="region-check" aria-hidden="true">✓</span></span>
-        <span class="region-city">Hyderabad</span>
-        <span class="region-meta">Hitech City · Gachibowli · Charminar &amp; more</span>
-        <span class="region-foot"><span class="plate-badge">TS</span><span class="cam-badge">8 cameras · 7 online</span></span>
-      </button>
-      <button type="button" class="region-option" data-region="odisha" aria-pressed="false">
-        <span class="region-option-top"><span class="region-state">Odisha</span><span class="region-check" aria-hidden="true">✓</span></span>
-        <span class="region-city">Bhubaneswar</span>
-        <span class="region-meta">Patia · Jaydev Vihar · KIIT Square</span>
-        <span class="region-foot"><span class="plate-badge">OD</span><span class="cam-badge">3 cameras · 2 online</span></span>
-      </button>
-    </div>
-  </div>
-
-  <section class="stats" aria-label="Summary">
-    <div class="stat">
-      <p class="label">Detections today</p>
-      <p class="value" id="statToday">0</p>
-      <p class="note"></p>
-    </div>
-    <div class="stat">
-      <p class="label">Total vehicles detected</p>
-      <p class="value" id="statVehicles">0</p>
-      <p class="note"></p>
-    </div>
-    <div class="stat">
-      <p class="label">Plates recognized</p>
-      <p class="value" id="statPlates">0</p>
-      <p class="note">Unique plates</p>
-    </div>
-    <div class="stat">
-      <p class="label">Avg. confidence</p>
-      <p class="value" id="statAvg">—</p>
-      <p class="note"></p>
-    </div>
-    <div class="stat">
-      <p class="label">High confidence</p>
-      <p class="value" id="statHigh">0</p>
-      <p class="note"></p>
-    </div>
-    <div class="stat">
-      <p class="label">Active alerts</p>
-      <p class="value" id="statAlerts">0</p>
-      <p class="note" id="statAlertsNote"></p>
-    </div>
-  </section>
-
-
-  <section class="panel" aria-label="Camera map" style="margin-bottom:16px">
-    <div class="panel-head"><h2>Camera map</h2><span class="count" id="mapCount">11 cameras</span></div>
-    <div class="map-box">
-      <div id="map"></div>
-      <div style="margin-top:10px"><button type="button" class="btn secondary" id="showAllBtn">Show all cameras</button></div>
-    </div>
-  </section>
-
-  <section class="panel tracker" id="trackerPanel" aria-label="Track a plate">
-    <div class="panel-head">
-      <h2>Track any plate</h2>
-      <span class="count" id="trajSource"></span>
-    </div>
-    <p class="tracker-sub">Type any plate number — full or partial — and see everywhere it was seen: every camera in order with times, plus any alerts raised for that plate.</p>
-    <div class="tracker-body">
-      <div class="track-form">
-        <input type="text" id="trajInput" placeholder="Enter plate — e.g. TS09EX1234" aria-label="Plate number to track" autocomplete="off" spellcheck="false" />
-        <button type="button" class="btn" id="trajBtn">Track plate</button>
-      </div>
-      <div class="track-chips" id="trackChips"></div>
-      <div class="track-result" id="trajResult"></div>
-    </div>
-  </section>
-
-  <div class="controls">
-    <div class="search">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-      <input type="search" id="searchInput" placeholder="Search a plate" aria-label="Search by plate number" />
-    </div>
-    <div class="pills" id="camPills" role="region" aria-label="Filter by camera"></div>
-  </div>
-
-  <div class="grid">
-    <section class="panel" aria-label="Detection feed">
-      <div class="panel-head">
-        <h2>Detection feed</h2>
-        <span style="display:flex;gap:8px;align-items:center"><span class="count" id="feedCount">Showing 0 of 0</span><button type="button" class="btn secondary" id="clearAllBtn" style="min-height:36px;padding:6px 12px">Remove all</button></span>
-      </div>
-      <ul class="rows" id="rows"></ul>
-      <div class="empty" id="emptyState">
-        <strong>No detections yet</strong>
-        Backend not running — double-click run.bat, then tap Start Camera.
-      </div>
-      <p class="list-foot">Newest first. Tap a row for details.</p>
-    </section>
-
-    <div class="side">
-      <section class="panel" aria-label="Cameras">
-        <div class="panel-head"><h2>Cameras</h2><span class="count" id="camCityLabel">Hyderabad</span></div>
-        <ul class="cam-list" id="camList"></ul>
+      <section class="page-view" id="view-analytics" data-page-view="analytics" hidden>
+        <div class="page-head"><div><p class="eyebrow">Performance insights</p><h1>Traffic analytics</h1><p>Patterns are rendered from the current analytics endpoints; empty periods remain empty.</p></div><div class="page-actions"><span class="updated" id="statsNote">Waiting for data</span></div></div>
+        <section class="panel"><div class="panel-head"><h2>Traffic and camera performance</h2><span class="count">All-camera trends · selected-city comparison</span></div><div class="charts">
+          <div class="chart-block"><h3>Detections per hour — today</h3><div class="bars" id="analyticsHourlyChart"></div></div>
+          <div class="chart-block"><h3>Vehicle category distribution</h3><div class="bars" id="analyticsVehicleChart"></div></div>
+          <div class="chart-block"><h3>Detections per day — last 7 days</h3><div class="bars" id="dailyChart"></div></div>
+          <div class="chart-block"><h3>Detections per camera</h3><div class="bars" id="cameraChart"></div></div>
+          <div class="chart-block"><h3>Camera status</h3><div class="bars" id="statusChart"></div></div>
+        </div></section>
       </section>
 
+      <section class="page-view" id="view-search" data-page-view="search" hidden>
+        <div class="page-head"><div><p class="eyebrow">Vehicle Search</p><h1>Vehicle journey</h1><p>Search a plate to retrieve its recorded camera sightings and related alerts.</p></div></div>
+        <section class="panel tracker" id="trackerPanel" aria-label="Track a plate">
+          <div class="panel-head"><h2>Search registration</h2><span class="count" id="trajSource"></span></div>
+          <p class="tracker-sub">Enter a full registration. The trajectory endpoint returns sightings in time order.</p>
+          <div class="tracker-body"><div class="track-form"><input type="text" id="trajInput" placeholder="Enter plate — e.g. TS09EX1234" aria-label="Plate number to track" autocomplete="off" spellcheck="false" /><button type="button" class="btn" id="trajBtn">Search vehicle</button></div><div class="track-chips" id="trackChips"></div><div class="track-result" id="trajResult"></div></div>
+        </section>
+      </section>
 
-    </div>
+      <section class="page-view" id="view-alerts" data-page-view="alerts" hidden>
+        <div class="page-head"><div><p class="eyebrow">Alert Center</p><h1>Watchlist alerts</h1><p>Create and triage alerts using the existing backend alert workflow.</p></div><div class="page-actions"><span class="updated" id="alertsCount">Waiting for data</span></div></div>
+        <div class="split-grid">
+          <section class="panel"><div class="panel-head"><h2>Alert queue</h2><span class="count">Filter by status</span></div>
+            <label class="search" style="display:block;margin:0 15px 10px"><input type="search" id="alertSearch" placeholder="Search plate or alert details" aria-label="Search alerts" /></label>
+            <div class="alert-filters" role="group" aria-label="Filter alerts"><button type="button" data-alert-filter="all" aria-pressed="true">All</button><button type="button" data-alert-filter="active" aria-pressed="false">Active</button><button type="button" data-alert-filter="acknowledged" aria-pressed="false">Acknowledged</button><button type="button" data-alert-filter="resolved" aria-pressed="false">Resolved</button></div>
+            <ul class="alert-list" id="alertList"></ul><div class="empty" id="alertsEmpty" hidden><strong>No alerts match this filter</strong><p>Change the filter or create a new alert.</p></div>
+          </section>
+          <section class="panel"><div class="panel-head"><h2>Create an alert</h2><span class="count">Watchlist</span></div>
+            <div class="alert-form"><label class="cam-label" for="alertPlateInput">Vehicle plate</label><input type="text" id="alertPlateInput" placeholder="Enter plate number" aria-label="Plate for new alert" style="text-transform:uppercase" /><label class="cam-label" for="alertReasonInput">Reason</label><input type="text" id="alertReasonInput" placeholder="Add a reason" aria-label="Alert reason" /><button type="button" class="btn" id="createAlertBtn">Create alert</button><p class="hint" id="alertFormHint"></p></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page-view" id="view-health" data-page-view="health" hidden>
+        <div class="page-head"><div><p class="eyebrow">System Health</p><h1>Service status</h1><p>Live reachability of the configured API and its connected data services.</p></div><div class="page-actions"><button type="button" class="btn secondary" data-refresh-health>Check again</button></div></div>
+        <section class="panel"><div class="panel-head"><h2>API endpoints</h2><span class="count" id="healthUpdated">Not checked</span></div><div class="health-list" id="healthRows"></div></section>
+        <section class="panel" style="margin-top:15px"><div class="panel-head"><h2>Pipeline runtime</h2><span class="count">Current process</span></div><div class="health-list"><div class="health-row"><div><strong>Detection pipeline</strong><span id="pipelineHealthDetail">Status not available</span></div><span class="badge" id="pipelineHealthBadge">Unknown</span></div><div class="health-row"><div><strong>Camera network</strong><span id="healthCameraDetail">Waiting for camera status</span></div><span class="badge" id="healthCameraBadge">Unknown</span></div></div></section>
+      </section>
+
+      <section class="page-view" id="view-settings" data-page-view="settings" hidden>
+        <div class="page-head"><div><p class="eyebrow">Workspace settings</p><h1>Connection settings</h1><p>Configure the existing API origin used by this browser session.</p></div></div>
+        <section class="panel"><div class="panel-head"><h2>Backend connection</h2><span class="count">Local browser setting</span></div><form class="settings-form" id="settingsForm"><label for="apiBaseInput">API base URL<input type="url" id="apiBaseInput" placeholder="http://localhost:8000" required /></label><p>This changes only the dashboard connection target. It does not alter backend, authentication, or server configuration.</p><div><button class="btn" type="submit">Save and reconnect</button></div><p id="settingsHint" role="status"></p></form></section>
+      </section>
+
+      <footer><span>FlowSense AI · Traffic monitoring workspace</span><span>Live data supplied by the configured FlowSense API</span></footer>
+    </main>
   </div>
-
-  <section class="panel" aria-label="Statistics and charts" style="margin-bottom:16px">
-    <div class="panel-head"><h2>Statistics</h2><span class="count" id="statsNote">Today</span></div>
-    <div class="charts">
-      <div class="chart-block">
-        <h3>Detections per hour — today</h3>
-        <div class="bars" id="hourlyChart"></div>
-      </div>
-      <div class="chart-block">
-        <h3>Detections per day — last 7 days</h3>
-        <div class="bars" id="dailyChart"></div>
-      </div>
-      <div class="chart-block">
-        <h3>Detections per camera</h3>
-        <div class="bars" id="cameraChart"></div>
-      </div>
-      <div class="chart-block">
-        <h3>Detection status</h3>
-        <div class="bars" id="statusChart"></div>
-      </div>
-    </div>
-  </section>
-
-  <footer>
-    <span>Detections — Hyderabad &amp; Bhubaneswar</span>
-    <span></span>
-  </footer>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>if (typeof L === "undefined") { var _s = document.createElement("script"); _s.src = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"; document.head.appendChild(_s); }</script>
 <script>
-  var API_BASE = "http://localhost:8000";
+  var DEFAULT_API_BASE = "http://localhost:8000";
+  var API_BASE = (localStorage.getItem("flowsenseApiBase") || DEFAULT_API_BASE).replace(/\/+$/, "");
   var DEFAULT_REGION = "telangana";
 
   var LOCAL_CAMERAS = [
@@ -507,16 +748,79 @@
     odisha: { label: "Odisha — Bhubaneswar", city: "Bhubaneswar", sub: "Showing OD plates from Patia, Jaydev Vihar & KIIT Square.", prefix: "OD", centre: [20.30, 85.83] }
   };
 
-  var state = { region: DEFAULT_REGION, cam: "HYD01", query: "", accessCam: "HYD01" };
+  var state = { region: DEFAULT_REGION, cam: "ALL", query: "", accessCam: "HYD01", alertFilter: "all", alertQuery: "" };
   var live = {
     connected: false, connecting: false, lastFetch: null,
     summary: null, hourly: null, daily: null,
-    detections: [], cameras: null, alerts: [],
-    endpointStatus: {},
+    detections: [], totalDetections: null, cameras: null, alerts: [],
+    endpointStatus: {}, endpointErrors: {},
     pipelineControl: false, pipelineRunning: false
   };
   var camStream = null;
   var map = null, markers = {};
+  var currentView = "dashboard";
+  var toastTimer = null;
+
+  function showToast(message) {
+    var toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.hidden = true; }, 4200);
+  }
+  function showView(name) {
+    var target = document.querySelector('[data-page-view="' + name + '"]');
+    if (!target) return;
+    currentView = name;
+    document.querySelectorAll("[data-page-view]").forEach(function (page) { page.hidden = page !== target; });
+    document.querySelectorAll("[data-view-target]").forEach(function (button) {
+      var active = button.getAttribute("data-view-target") === name;
+      button.classList.toggle("active", active && button.classList.contains("nav-item"));
+      if (button.classList.contains("nav-item")) {
+        if (active) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      }
+    });
+    var titles = { dashboard: "Dashboard", records: "Detection Records", cameras: "Camera Network", analytics: "Traffic Analytics", search: "Vehicle Search", alerts: "Alert Center", health: "System Health", settings: "Settings" };
+    document.getElementById("topPageTitle").textContent = titles[name] || "FlowSense AI";
+    if (name === "cameras" && map) setTimeout(function () { map.invalidateSize(); drawMapMarkers(); }, 40);
+    if (name === "health") updateHealth();
+  }
+  function updateHealth() {
+    var container = document.getElementById("healthRows");
+    if (!container) return;
+    var endpoints = [
+      ["api", "Backend API", "Root health endpoint"],
+      ["summary", "Detection summary", "GET /api/analytics/summary"],
+      ["detections", "Detection records", "GET /api/detections"],
+      ["camlist", "Camera registry", "GET /api/cameras"],
+      ["alerts", "Alert service", "GET /api/alerts"],
+      ["hourly", "Hourly analytics", "GET /api/analytics/hourly"],
+      ["daily", "Daily analytics", "GET /api/analytics/daily"],
+      ["pipeline", "Pipeline control", "GET /api/pipeline/status"]
+    ];
+    container.innerHTML = endpoints.map(function (entry) {
+      var ok = live.endpointStatus[entry[0]];
+      var status = live.connecting ? "Checking" : (ok === true ? "Available" : (ok === false ? "Unavailable" : "Not checked"));
+      var cls = ok === true ? "on" : (ok === false ? "off" : "");
+      var detail = entry[2] + (live.endpointErrors[entry[0]] ? " · " + live.endpointErrors[entry[0]] : "");
+      return '<div class="health-row"><div><strong>' + esc(entry[1]) + '</strong><span>' + esc(detail) + '</span></div><span class="badge ' + cls + '">' + status + '</span></div>';
+    }).join("");
+    var updated = document.getElementById("healthUpdated");
+    if (updated) updated.textContent = live.lastFetch ? "Checked " + live.lastFetch : (live.connecting ? "Checking…" : "Not checked");
+    var cameras = live.connected && live.cameras ? live.cameras : [];
+    var online = cameras.filter(function (camera) { return camera.online === true; }).length;
+    var offline = cameras.filter(function (camera) { return camera.online === false; }).length;
+    var cameraDetail = document.getElementById("healthCameraDetail");
+    var cameraBadge = document.getElementById("healthCameraBadge");
+    if (cameraDetail) cameraDetail.textContent = live.connected && live.cameras && live.endpointStatus.camlist
+      ? online + " online · " + offline + " offline · " + cameras.length + " registered"
+      : (live.connecting ? "Loading camera status" : "Camera status unavailable");
+    if (cameraBadge) {
+      cameraBadge.textContent = live.connected && live.endpointStatus.camlist ? "Available" : (live.endpointStatus.camlist === false ? "Unavailable" : "Unknown");
+      cameraBadge.className = "badge " + (live.endpointStatus.camlist ? "on" : (live.endpointStatus.camlist === false ? "off" : ""));
+    }
+  }
 
   function isLive() { return live.connected; }
   function isoDate(d) {
@@ -554,28 +858,13 @@
     return null;
   }
   function mergedCameras() {
-    var out = LOCAL_CAMERAS.map(function (c) { return { id: c.id, name: c.name, area: c.area, region: c.region, lat: c.lat, lng: c.lng, online: c.online, count: null }; });
-    if (live.cameras && live.cameras.length) {
-      live.cameras.forEach(function (lc) {
-        var found = null;
-        for (var i = 0; i < out.length; i++) if (out[i].id === lc.id) found = out[i];
-        if (found) {
-          if (lc.name) found.name = lc.name;
-          if (lc.area) found.area = lc.area;
-          found.online = lc.online;
-          if (lc.count !== undefined && lc.count !== null) found.count = lc.count;
-        } else {
-          out.push(lc);
-        }
-      });
-    }
-    return out;
+    return live.connected && live.cameras ? live.cameras.slice() : [];
   }
   function regionCameras() {
     return mergedCameras().filter(function (c) { return c.region === state.region; });
   }
   var MIN_CONF = 0.77;
-  function allDetections() { return isLive() ? live.detections.filter(function (d) { return d.confidence >= MIN_CONF; }) : []; }
+  function allDetections() { return isLive() ? live.detections : []; }
   function regionDetections() {
     return allDetections().filter(function (d) { return regionOfDetection(d) === state.region; });
   }
@@ -589,11 +878,11 @@
   }
   function filtered() {
     var q = state.query.replace(/\s+/g, "").toUpperCase();
-    return dedupePlates(regionDetections().filter(function (d) {
+    return regionDetections().filter(function (d) {
       if (state.cam !== "ALL" && d.camera_id !== state.cam) return false;
       if (q && d.plate_text.indexOf(q) === -1) return false;
       return true;
-    }));
+    });
   }
 
   function parseTime(ts) {
@@ -630,13 +919,14 @@
     var name = String(pick(raw, ["camera_name", "name", "location"]) || id);
     var local = camById(id);
     var status = pick(raw, ["status", "online", "is_online"]);
-    var online = status === true || status === "online" || status === "active" || status === undefined;
-    if (status === false || status === "offline" || status === "inactive") online = false;
-    if (local.region && status === undefined) online = local.online;
+    var online = status === true || status === "online" || status === "active" ? true :
+      (status === false || status === "offline" || status === "inactive" ? false : null);
     return {
       id: id, name: name === id && local.name ? local.name : name,
       area: String(pick(raw, ["area", "location", "address"]) || local.area || ""),
-      region: local.region || null, lat: local.lat, lng: local.lng,
+      region: local.region || pick(raw, ["region"]) || null,
+      lat: pick(raw, ["latitude", "lat"]) !== undefined ? Number(pick(raw, ["latitude", "lat"])) : local.lat,
+      lng: pick(raw, ["longitude", "lng", "lon"]) !== undefined ? Number(pick(raw, ["longitude", "lng", "lon"])) : local.lng,
       online: online,
       count: pick(raw, ["count", "detections", "total", "detection_count", "total_detections"])
     };
@@ -649,38 +939,78 @@
     var city = REGIONS[state.region].city;
     if (live.connecting) {
       dot.className = "dot pulse"; pill.textContent = "Connecting…";
-      banner.style.display = "";
+      banner.textContent = "Connecting to " + API_BASE + "…"; banner.style.display = "";
     } else if (isLive()) {
-      dot.className = "dot on"; pill.textContent = "Connected — " + city;
-      banner.style.display = "none";
+      var failedEndpoints = Object.keys(live.endpointStatus).filter(function (key) {
+        return key !== "api" && live.endpointStatus[key] === false;
+      });
+      if (failedEndpoints.length) {
+        dot.className = "dot on"; pill.textContent = "Partial API errors";
+        banner.textContent = "Connected, but some data endpoints are unavailable. Review System Health for details.";
+        banner.style.display = "";
+      } else {
+        dot.className = "dot on"; pill.textContent = "API connected";
+        banner.style.display = "none";
+      }
     } else {
-      dot.className = "dot off"; pill.textContent = "Not running";
+      dot.className = live.endpointStatus.api ? "dot on" : "dot off";
+      pill.textContent = live.endpointStatus.api ? "Data endpoints unavailable" : "API unavailable";
+      banner.textContent = live.endpointStatus.api
+        ? "Backend is reachable, but detection data endpoints did not respond. Check the API/database status and reconnect."
+        : "Backend unavailable — check that the local API is running, then reconnect.";
       banner.style.display = "";
     }
-    var cams = mergedCameras();
-    var online = cams.filter(function (c) { return c.online; }).length;
-    document.getElementById("onlinePill").textContent = isLive()
-      ? online + " of " + cams.length + " cameras online"
-      : "0 of 11 cameras online";
-    document.getElementById("onlineDot").className = "dot " + (isLive() && online > 0 ? "on" : "off");
-    document.getElementById("regionLiveText").textContent = isLive() ? "Connected" : "";
+    var cams = isLive() && live.cameras ? live.cameras : [];
+    var online = cams.filter(function (c) { return c.online === true; }).length;
+    var offline = cams.filter(function (c) { return c.online === false; }).length;
+    document.getElementById("onlinePill").textContent = isLive() && live.endpointStatus.camlist
+      ? online + " online · " + offline + " offline"
+      : (live.connecting ? "Loading camera status" : "Camera status unavailable");
+    document.getElementById("regionLiveText").textContent = live.connecting ? "Checking connection" : (isLive() ? "Live data connected" : "Not connected");
+    document.getElementById("regionDot").className = "dot " + (live.connecting ? "pulse" : (isLive() ? "on" : "off"));
+    var updated = document.getElementById("updatedAt");
+    if (updated) updated.textContent = live.lastFetch ? "Last updated " + live.lastFetch : (live.connecting ? "Checking live data…" : "Waiting for live data");
+    updateHealth();
   }
   function drawRegionMeta() {
     document.getElementById("regionHeading").textContent = REGIONS[state.region].label;
-    document.getElementById("regionSub").textContent = REGIONS[state.region].sub;
+    var regionDescription = document.getElementById("regionSub");
+    if (regionDescription) regionDescription.textContent = REGIONS[state.region].sub;
     document.getElementById("camCityLabel").textContent = REGIONS[state.region].city;
     document.querySelectorAll(".region-option").forEach(function (btn) {
       btn.setAttribute("aria-pressed", btn.getAttribute("data-region") === state.region ? "true" : "false");
+    });
+    var allCameras = isLive() && live.cameras ? live.cameras : [];
+    ["telangana", "odisha"].forEach(function (region) {
+      var regional = allCameras.filter(function (cam) { return cam.region === region; });
+      var online = regional.filter(function (cam) { return cam.online === true; }).length;
+      var node = document.getElementById(region + "CameraCount");
+      if (node) node.textContent = isLive() && live.cameras
+        ? regional.length + " cameras · " + (live.endpointStatus.camlist ? online + " online" : "status unavailable")
+        : "Camera data unavailable";
     });
   }
   function drawRows() {
     var list = filtered();
     var dets = regionDetections();
     var rowsEl = document.getElementById("rows");
-    document.getElementById("emptyState").hidden = list.length > 0;
-    if (!isLive()) document.getElementById("emptyState").hidden = false;
+    var empty = document.getElementById("emptyState");
+    empty.hidden = list.length > 0;
+    if (!isLive()) {
+      empty.querySelector("strong").textContent = live.connecting ? "Loading detection records" : "Backend unavailable";
+      empty.querySelector("p").textContent = live.connecting ? "Fetching recent records from the configured API." : "Reconnect to load detection records from the API.";
+    } else if (live.endpointStatus.detections === false) {
+      empty.querySelector("strong").textContent = "Detection records unavailable";
+      empty.querySelector("p").textContent = "The records endpoint returned an error. Check System Health and try again.";
+    } else if (!dets.length) {
+      empty.querySelector("strong").textContent = "No detection records yet";
+      empty.querySelector("p").textContent = "New recognitions will appear here when the detection pipeline records them.";
+    } else if (!list.length) {
+      empty.querySelector("strong").textContent = "No records match these filters";
+      empty.querySelector("p").textContent = "Adjust the plate search or camera filter to see more results.";
+    }
     document.getElementById("feedCount").textContent =
-      "Showing " + list.length + " of " + dets.length + " · " + REGIONS[state.region].label;
+      "Showing " + list.length + " of " + (live.totalDetections == null ? dets.length : live.totalDetections) + " · " + REGIONS[state.region].city;
     rowsEl.innerHTML = list.map(function (d) {
       var cam = camById(d.camera_id);
       var mid = d.confidence < 0.85 ? " mid" : "";
@@ -699,13 +1029,27 @@
           '<div><dt>Camera</dt><dd>' + esc(d.camera_id) + ' — ' + esc(cam.area || cam.name) + '</dd></div>' +
           '<div><dt>Confidence</dt><dd>' + Number(d.confidence).toFixed(2) + '</dd></div>' +
           '<div><dt>Trajectory</dt><dd><a href="#" class="traj-link" data-plate="' + esc(d.plate_text) + '">Track this plate →</a></dd></div>' +
-          '<div><dt>Remove</dt><dd><button type="button" class="btn secondary" data-det-del="' + esc(d.plate_text) + '">Remove this plate</button></dd></div>' +
+          '<div><dt>Manage</dt><dd><button type="button" class="btn danger" data-det-del="' + esc(d.plate_text) + '">Delete all records for this plate</button></dd></div>' +
         '</dl></div>' +
       '</li>';
     }).join("");
+    wireRows(rowsEl);
+    var dashboardRows = document.getElementById("dashboardRows");
+    dashboardRows.innerHTML = list.slice(0, 5).map(function (d) {
+      var camera = camById(d.camera_id);
+      return '<li class="row" tabindex="0" role="button" aria-expanded="false" data-plate="' + esc(d.plate_text) + '"><span class="plate"><span class="ind">IN</span><span class="num">' + esc(d.plate_text) + '</span></span><div class="row-main"><div class="row-line1"><span class="cam-name">' + esc(camera.name) + '</span><span class="cam-id mono">' + esc(d.camera_id) + '</span><span class="time">' + esc(d.time) + '</span></div><div class="row-line2"><span class="conf-pct">' + pct(d.confidence) + ' confidence</span></div></div></li>';
+    }).join("");
+    document.getElementById("dashboardEmpty").hidden = list.length > 0;
+    wireRows(dashboardRows);
+    var loadMore = document.getElementById("loadMoreBtn");
+    loadMore.hidden = !isLive() || live.detections.length >= (live.totalDetections || 0);
+    loadMore.disabled = live.loadingMore;
+    loadMore.textContent = live.loadingMore ? "Loading…" : "Load more records";
+  }
+  function wireRows(rowsEl) {
     rowsEl.querySelectorAll(".row").forEach(function (row) {
       row.addEventListener("click", function (e) {
-        if (e.target && e.target.classList && e.target.classList.contains("traj-link")) return;
+        if (e.target.closest && e.target.closest("button,a")) return;
         var open = row.classList.toggle("open");
         row.setAttribute("aria-expanded", open ? "true" : "false");
       });
@@ -721,21 +1065,32 @@
     });
   }
   function drawCameras() {
-    var cams = regionCameras();
-    document.getElementById("camList").innerHTML = cams.map(function (c) {
+    var cams = isLive() && live.cameras ? live.cameras.filter(function (c) { return c.region === state.region; }) : [];
+    var allCams = isLive() && live.cameras ? live.cameras : [];
+    function cameraHtml(c) {
       var dets = allDetections().filter(function (d) { return d.camera_id === c.id; });
-      var count = dets.length;
+      var count = c.count == null ? dets.length : Number(c.count);
       var last = dets[0];
-      var meta = c.online
-        ? count + " detections" + (last ? " · last at " + last.time : "")
-        : "No detections — camera offline";
-      return '<li class="cam' + (state.cam === c.id ? " selected" : "") + '" data-cam-id="' + esc(c.id) + '" tabindex="0" role="button"><span class="dot ' + (c.online ? "on" : "off") + '"></span>' +
+      var statusClass = c.online === true ? "on" : (c.online === false ? "off" : "");
+      var statusText = c.online === true ? "Online" : (c.online === false ? "Offline" : "Unknown");
+      var meta = count + " detections" + (last ? " · last at " + last.time : " · no recent activity");
+      return '<li class="cam' + (state.cam === c.id ? " selected" : "") + '" data-cam-id="' + esc(c.id) + '" tabindex="0" role="button"><span class="dot ' + statusClass + '"></span>' +
         '<div class="info"><p class="name">' + esc(c.name) + '</p>' +
         '<p class="loc">' + esc(c.id) + (c.area ? ' · ' + esc(c.area) : '') + '</p>' +
         '<p class="meta">' + esc(meta) + '</p></div>' +
-        '<span class="badge ' + (c.online ? "on" : "off") + '">' + (c.online ? "Online" : "Offline") + '</span></li>';
-    }).join("");
-    document.querySelectorAll("#camList .cam").forEach(function (el) {
+        '<span class="badge ' + statusClass + '">' + statusText + '</span></li>';
+    }
+    document.getElementById("camList").innerHTML = cams.slice(0, 5).map(cameraHtml).join("");
+    document.getElementById("cameraFullList").innerHTML = allCams.map(cameraHtml).join("");
+    document.getElementById("cameraEmpty").hidden = cams.length > 0;
+    document.getElementById("cameraNetworkEmpty").hidden = allCams.length > 0;
+    document.getElementById("camList").hidden = !cams.length;
+    document.getElementById("cameraFullList").hidden = !allCams.length;
+    document.getElementById("cameraEmpty").querySelector("strong").textContent = isLive() && live.cameras ? "No cameras in this region" : (live.connecting ? "Loading cameras" : "Camera status unavailable");
+    document.getElementById("cameraEmpty").querySelector("p").textContent = isLive() && live.cameras ? "Choose another city to view its cameras." : (live.connecting ? "Retrieving registered camera status." : "Connect to the backend to load registered cameras.");
+    document.getElementById("cameraNetworkEmpty").querySelector("strong").textContent = isLive() && live.cameras ? "No camera records returned" : (live.connecting ? "Loading cameras" : "Camera status unavailable");
+    document.getElementById("cameraNetworkEmpty").querySelector("p").textContent = isLive() && live.cameras ? "The camera registry returned no camera records." : (live.connecting ? "Retrieving registered camera status." : "Reconnect to load camera status from the API.");
+    document.querySelectorAll("#camList .cam, #cameraFullList .cam").forEach(function (el) {
       el.addEventListener("click", function () { setCameraFilter(el.getAttribute("data-cam-id")); });
       el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setCameraFilter(el.getAttribute("data-cam-id")); } });
     });
@@ -750,14 +1105,21 @@
       var todayKey = String(now.getDate()).padStart(2, "0") + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + now.getFullYear();
       today = dets.filter(function (d) { return d.date === todayKey; }).length;
     }
-    document.getElementById("statToday").textContent = isLive() ? today : 0;
+    document.getElementById("statToday").textContent = isLive() && live.endpointStatus.hourly !== false
+      ? (live.hourly ? Number(live.hourly.total_detections) || 0 : today)
+      : "—";
     document.getElementById("statAvg").innerHTML = (isLive() && dets.length) ? Math.round(avg * 100) + "<small>%</small>" : "—";
-    document.getElementById("statHigh").innerHTML = high + "<small> / " + dets.length + "</small>";
+    document.getElementById("statHigh").innerHTML = isLive() ? high + "<small> / " + dets.length + "</small>" : "—";
     var activeAlerts = live.alerts.filter(function (a) { return String(pick(a, ["status", "state"]) || "active").toLowerCase() === "active"; }).length;
-    document.getElementById("statAlerts").textContent = isLive() ? activeAlerts : 0;
-    document.getElementById("statAlertsNote").textContent = "";
-    document.getElementById("statVehicles").textContent = isLive() ? dets.length : 0;
-    document.getElementById("statPlates").textContent = isLive() ? dedupePlates(dets).length : 0;
+    document.getElementById("statAlerts").textContent = isLive() && live.endpointStatus.alerts !== false ? activeAlerts : "—";
+    document.getElementById("statAlertsNote").textContent = isLive() && live.endpointStatus.alerts !== false ? "Require operator attention" : "Alert data unavailable";
+    document.getElementById("statVehicles").textContent = isLive() && live.totalDetections != null ? live.totalDetections : "—";
+    document.getElementById("statPlates").textContent = isLive() && live.endpointStatus.detections !== false ? dedupePlates(dets).length : "—";
+    var cameras = isLive() && live.cameras ? live.cameras : [];
+    var online = cameras.filter(function (cam) { return cam.online === true; }).length;
+    var offline = cameras.filter(function (cam) { return cam.online === false; }).length;
+    document.getElementById("statOnline").textContent = isLive() && live.endpointStatus.camlist ? online : "—";
+    document.getElementById("statOffline").textContent = isLive() && live.endpointStatus.camlist ? offline : "—";
   }
   function barChart(el, rows, wide, hideZero) {
     if (hideZero) rows = rows.filter(function (r) { return r.count > 0; });
@@ -771,19 +1133,28 @@
   }
   function drawCharts() {
     document.getElementById("statsNote").textContent = isLive() ? "Updated " + (live.lastFetch || "") : "Offline";
-    var hEl = document.getElementById("hourlyChart");
+    var hourlyEls = [document.getElementById("hourlyChart"), document.getElementById("analyticsHourlyChart")];
     var dEl = document.getElementById("dailyChart");
     var cEl = document.getElementById("cameraChart");
     var sEl = document.getElementById("statusChart");
     if (!isLive()) {
-      var msg = '<p class="chart-empty">Backend not running — double-click run.bat.</p>';
-      hEl.innerHTML = msg; dEl.innerHTML = msg; cEl.innerHTML = msg; sEl.innerHTML = msg;
+      var msg = '<p class="chart-empty">' + (live.connecting ? "Loading analytics…" : "Connect to the backend to load analytics.") + '</p>';
+      hourlyEls.forEach(function (el) { el.innerHTML = msg; });
+      dEl.innerHTML = msg; cEl.innerHTML = msg; sEl.innerHTML = msg;
+      document.getElementById("vehicleTypeChart").innerHTML = msg;
+      document.getElementById("analyticsVehicleChart").innerHTML = msg;
       return;
     }
     var hourly = (live.hourly && live.hourly.hourly_traffic) || [];
-    barChart(hEl, hourly.map(function (r) { return { label: String(r.hour), count: Number(r.detection_count) || 0 }; }), false, true);
+    if (live.endpointStatus.hourly === false) {
+      hourlyEls.forEach(function (el) { el.innerHTML = '<p class="chart-empty">Hourly analytics endpoint unavailable.</p>'; });
+    } else {
+      var hourlyRows = hourly.map(function (r) { return { label: String(r.hour), count: Number(r.detection_count) || 0 }; });
+      hourlyEls.forEach(function (el) { barChart(el, hourlyRows, false, true); });
+    }
     var daily = (live.daily && live.daily.daily_traffic) || [];
-    barChart(dEl, daily.map(function (r) { return { label: String(r.date).slice(5), count: Number(r.detection_count) || 0 }; }));
+    if (live.endpointStatus.daily === false) dEl.innerHTML = '<p class="chart-empty">Daily analytics endpoint unavailable.</p>';
+    else barChart(dEl, daily.map(function (r) { return { label: String(r.date).slice(5), count: Number(r.detection_count) || 0 }; }));
     var regionIds = {};
     regionCameras().forEach(function (c) { regionIds[c.id] = true; });
     var counts = {};
@@ -793,50 +1164,67 @@
     var camRows = regionCameras().map(function (c) { return { label: c.name + " (" + c.id + ")", count: counts[c.id] || 0 }; });
     barChart(cEl, camRows, true);
     var cams = regionCameras();
-    var online = cams.filter(function (c) { return c.online; });
+    var online = cams.filter(function (c) { return c.online === true; });
+    var offline = cams.filter(function (c) { return c.online === false; });
+    var unknown = cams.length - online.length - offline.length;
     var detecting = cams.filter(function (c) { return (counts[c.id] || 0) > 0; });
-    var offlineNames = cams.filter(function (c) { return !c.online; }).map(function (c) { return c.name; });
+    var offlineNames = offline.map(function (c) { return c.name; });
     sEl.innerHTML =
       '<div class="status-line">Cameras online: <b>' + online.length + ' of ' + cams.length + '</b></div>' +
-      '<div class="status-line">Cameras that detected vehicles: <b>' + detecting.length + ' of ' + cams.length + '</b></div>' +
-      '<div class="status-line">Offline cameras: <b>' + (offlineNames.length ? esc(offlineNames.join(", ")) : "None") + '</b></div>' +
-      '<div class="status-line">Vehicles detected on online cameras: <b>' + online.reduce(function (sum, c) { return sum + (counts[c.id] || 0); }, 0) + '</b></div>';
+      '<div class="status-line">Cameras with recorded detections: <b>' + detecting.length + ' of ' + cams.length + '</b></div>' +
+      '<div class="status-line">Offline cameras: <b>' + (offlineNames.length ? esc(offlineNames.join(", ")) : "0") + '</b></div>' +
+      '<div class="status-line">Camera status unavailable: <b>' + unknown + '</b></div>';
+    var categoryMessage = '<p class="chart-empty">Vehicle categories are not included in the current detection API response.</p>';
+    document.getElementById("vehicleTypeChart").innerHTML = categoryMessage;
+    document.getElementById("analyticsVehicleChart").innerHTML = categoryMessage;
   }
   function drawAlerts() {
-    var alerts = (isLive() ? live.alerts : []).filter(function (a) { return String(pick(a, ["status", "state"]) || "active").toLowerCase() !== "resolved"; });
-    document.getElementById("alertsCount").textContent = alerts.length + " from API";
-    var el = document.getElementById("alertList");
-    if (!alerts.length) {
-      el.innerHTML = '<li style="color:var(--ink-2);font-size:13.5px;padding:0 0 6px">' + (isLive() ? "No alerts yet." : "Backend not running — double-click run.bat.") + '</li>';
-      return;
-    }
-    el.innerHTML = alerts.map(function (a) {
-      var plate = pick(a, ["plate_text", "plate", "plate_number"]) || "—";
-      var reason = pick(a, ["message", "reason", "note", "description"]) || pick(a, ["alert_type"]) || "Alert";
+    var allAlerts = isLive() ? live.alerts : [];
+    var alerts = allAlerts.filter(function (a) {
       var status = String(pick(a, ["status", "state"]) || "active").toLowerCase();
-      var created = pick(a, ["created_at", "timestamp", "time"]) || "";
-      var id = pick(a, ["id", "alert_id"]) || "";
-      var badge = status === "resolved" ? "resolved" : (status === "acknowledged" ? "ack" : "active");
-      var btn = "";
-      if (id && status === "active") btn = '<button type="button" class="btn secondary" style="margin-top:8px;min-height:36px;padding:6px 12px" data-alert-ack="' + esc(id) + '">Acknowledge</button>';
-      else if (id && status === "acknowledged") btn = '<button type="button" class="btn secondary" style="margin-top:8px;min-height:36px;padding:6px 12px" data-alert-resolve="' + esc(id) + '">Mark resolved</button>';
-      if (id) btn += ' <button type="button" class="btn secondary" style="margin-top:8px;min-height:36px;padding:6px 12px" data-alert-del="' + esc(id) + '">Remove</button>';
-      return '<li class="alert-item"><div class="a-top"><span class="a-plate">' + esc(plate) + '</span><span class="badge ' + badge + '">' + esc(status) + '</span></div>' +
-        '<p class="a-reason">' + esc(reason) + '</p>' +
-        (created ? '<p class="a-meta">' + esc(created) + (id ? ' · #' + esc(id) : '') + '</p>' : '') + btn + '</li>';
+      var q = state.alertQuery.replace(/\s+/g, "").toUpperCase();
+      var plate = String(pick(a, ["plate_text", "plate", "plate_number"]) || "").replace(/\s+/g, "").toUpperCase();
+      var message = String(pick(a, ["message", "alert_type"]) || "").toUpperCase();
+      return (state.alertFilter === "all" || status === state.alertFilter) && (!q || plate.indexOf(q) !== -1 || message.indexOf(q) !== -1);
+    });
+    var activeCount = allAlerts.filter(function (a) { return String(pick(a, ["status", "state"]) || "active").toLowerCase() === "active"; }).length;
+    document.getElementById("alertsCount").textContent = isLive() ? allAlerts.length + " total · " + activeCount + " active" : "Waiting for data";
+    var notificationCount = document.getElementById("notificationCount");
+    notificationCount.textContent = activeCount > 99 ? "99+" : activeCount;
+    notificationCount.hidden = !isLive() || activeCount === 0;
+    document.querySelectorAll("[data-alert-filter]").forEach(function (button) {
+      button.setAttribute("aria-pressed", button.getAttribute("data-alert-filter") === state.alertFilter ? "true" : "false");
+    });
+    var el = document.getElementById("alertList");
+    el.innerHTML = alerts.map(alertItemHtml).join("");
+    el.hidden = alerts.length === 0;
+    var alertEmpty = document.getElementById("alertsEmpty");
+    alertEmpty.hidden = alerts.length > 0;
+    if (!isLive()) {
+      alertEmpty.querySelector("strong").textContent = live.connecting ? "Loading alerts" : "Backend unavailable";
+      alertEmpty.querySelector("p").textContent = live.connecting ? "Retrieving the current alert queue." : "Reconnect to load alert records.";
+    } else if (live.endpointStatus.alerts === false) {
+      alertEmpty.querySelector("strong").textContent = "Alert data unavailable";
+      alertEmpty.querySelector("p").textContent = "The alert endpoint returned an error. Check System Health and try again.";
+    } else {
+      alertEmpty.querySelector("strong").textContent = allAlerts.length ? "No alerts match this filter" : "No alerts have been created";
+      alertEmpty.querySelector("p").textContent = allAlerts.length ? "Change your search or status filter." : "Create a watchlist alert to begin tracking a plate.";
+    }
+    wireAlertActions(el);
+    var dashboardAlerts = allAlerts.filter(function (a) { return String(pick(a, ["status", "state"]) || "active").toLowerCase() !== "resolved"; }).slice(0, 3);
+    document.getElementById("dashboardAlerts").innerHTML = dashboardAlerts.map(function (a) {
+      var plate = pick(a, ["plate_text", "plate", "plate_number"]) || "No plate";
+      var message = pick(a, ["message", "alert_type"]) || "Alert";
+      var status = String(pick(a, ["status", "state"]) || "active").toLowerCase();
+      return '<li class="alert-item"><div class="a-top"><span class="a-plate">' + esc(plate) + '</span><span class="badge ' + (status === "acknowledged" ? "ack" : "active") + '">' + esc(status) + '</span></div><p class="a-reason">' + esc(message) + '</p></li>';
     }).join("");
-    el.querySelectorAll("[data-alert-ack]").forEach(function (btn) {
-      btn.addEventListener("click", function () { patchAlert(btn.getAttribute("data-alert-ack"), "acknowledged"); });
-    });
-    el.querySelectorAll("[data-alert-resolve]").forEach(function (btn) {
-      btn.addEventListener("click", function () { patchAlert(btn.getAttribute("data-alert-resolve"), "resolved"); });
-    });
-    el.querySelectorAll("[data-alert-del]").forEach(function (btn) {
-      btn.addEventListener("click", function () { deleteAlert(btn.getAttribute("data-alert-del")); });
-    });
-    document.getElementById("alertFormHint").textContent = isLive()
-      ? "Saved."
-      : "Backend not running — double-click run.bat first.";
+    var dashboardAlertsEmpty = document.getElementById("dashboardAlertsEmpty");
+    dashboardAlertsEmpty.hidden = dashboardAlerts.length > 0;
+    if (!isLive() || live.endpointStatus.alerts === false) {
+      dashboardAlertsEmpty.querySelector("strong").textContent = "Alert data unavailable";
+      dashboardAlertsEmpty.querySelector("p").textContent = "Connect to the backend to load recent alerts.";
+    }
+    document.getElementById("dashboardAlerts").hidden = dashboardAlerts.length === 0;
   }
   function drawCamPills() {
     var wrap = document.getElementById("camPills");
@@ -877,17 +1265,19 @@
         html += '<li class="cam-head" aria-hidden="true">' + esc(c.region === "telangana" ? "Hyderabad" : "Bhubaneswar") + '</li>';
         lastRegion = c.region;
       }
-      html += '<li role="option" tabindex="0" data-cam-id="' + esc(c.id) + '" aria-selected="' + (c.id === state.accessCam) + '"><span class="dot ' + (c.online ? "on" : "off") + '"></span><span class="cam-id">' + esc(c.id) + '</span><span>' + esc(c.name) + '</span>' + (c.online ? "" : '<span class="cam-off">Offline</span>') + '</li>';
+      html += '<li role="option" tabindex="0" data-cam-id="' + esc(c.id) + '" aria-selected="' + (c.id === state.accessCam) + '"><span class="dot ' + (c.online === true ? "on" : (c.online === false ? "off" : "")) + '"></span><span class="cam-id">' + esc(c.id) + '</span><span>' + esc(c.name) + '</span>' + (c.online === false ? '<span class="cam-off">Offline</span>' : '') + '</li>';
     });
     list.innerHTML = html;
     list.querySelectorAll("[data-cam-id]").forEach(function (li) {
       li.addEventListener("click", function () { closeCamDropdown(); setAccessCamera(li.getAttribute("data-cam-id")); });
       li.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); closeCamDropdown(); setAccessCamera(li.getAttribute("data-cam-id")); } });
     });
-    var cam = camById(state.accessCam);
-    document.getElementById("camSelectId").textContent = cam.id;
-    document.getElementById("camSelectName").textContent = cam.name;
-    document.getElementById("camSelectDot").className = "dot " + (cam.online ? "on" : "off");
+    var cam = cams.filter(function (c) { return c.id === state.accessCam; })[0];
+    document.getElementById("camSelectId").textContent = cam ? cam.id : "—";
+    document.getElementById("camSelectName").textContent = cam ? cam.name : "No camera data";
+    document.getElementById("camSelectDot").className = "dot " + (cam && cam.online === true ? "on" : (cam && cam.online === false ? "off" : ""));
+    btn.disabled = !cams.length;
+    if (!cams.length) list.innerHTML = '<li class="cam-head">No registered cameras available</li>';
   }
   function closeCamDropdown() {
     var list = document.getElementById("camSelectList");
@@ -907,7 +1297,8 @@
     fillCamSelect();
     var cam = camById(state.accessCam);
     var label = document.getElementById("accessingLabel");
-    if (label) label.textContent = "Accessing: " + cam.id + " \u00b7 " + cam.name + (cam.online ? "" : " \u2014 Offline");
+    var realCamera = mergedCameras().filter(function (camera) { return camera.id === state.accessCam; })[0];
+    if (label) label.textContent = realCamera ? "Selected: " + realCamera.id + " · " + realCamera.name + (realCamera.online === false ? " — Offline" : "") : "Select a registered camera after connecting to the API.";
     updateCamStatus();
   }
   function updateCamStatus() {
@@ -916,8 +1307,15 @@
     var cam = camById(state.accessCam);
     var name = cam.id + " \u00b7 " + cam.name;
     if (live.pipelineRunning) el.textContent = "Camera running \u2014 " + name;
-    else if (!isLive()) el.textContent = "Backend not running \u2014 " + name;
-    else el.textContent = "Camera stopped \u2014 " + name;
+    else if (!isLive() || !live.pipelineControl) el.textContent = "Pipeline status unavailable";
+    else el.textContent = "Pipeline stopped";
+    var pipelineBadge = document.getElementById("pipelineHealthBadge");
+    var pipelineDetail = document.getElementById("pipelineHealthDetail");
+    if (pipelineBadge) {
+      pipelineBadge.textContent = !live.pipelineControl ? "Unknown" : (live.pipelineRunning ? "Running" : "Stopped");
+      pipelineBadge.className = "badge " + (live.pipelineRunning ? "on" : (live.pipelineControl ? "off" : ""));
+    }
+    if (pipelineDetail) pipelineDetail.textContent = live.pipelineRunning ? "Active on " + name : (live.pipelineControl ? "No pipeline is currently running" : "Pipeline status endpoint unavailable");
   }
   function setAccessCamera(id) {
     var cam = camById(id);
@@ -931,10 +1329,11 @@
   function drawSpotted() {
     var list = dedupePlates(allDetections().filter(function (d) { return d.camera_id === state.accessCam; }));
     var countEl = document.getElementById("camSpottedCount");
-    if (countEl) countEl.textContent = "Vehicles spotted on this camera: " + list.length;
+    if (countEl) countEl.textContent = "Vehicles spotted on this camera: " + (isLive() ? list.length : "—");
     var el = document.getElementById("camSpottedList");
     if (!el) return;
-    if (!isLive()) { el.innerHTML = '<li>Backend not running \u2014 double-click run.bat.</li>'; return; }
+    if (!isLive()) { el.innerHTML = '<li>Connect to the backend to load vehicle sightings.</li>'; return; }
+    if (live.endpointStatus.detections === false) { el.innerHTML = '<li>Detection records are unavailable. Check System Health and reconnect.</li>'; return; }
     if (!list.length) { el.innerHTML = '<li>No vehicles spotted on this camera yet.</li>'; return; }
     el.innerHTML = list.slice(0, 10).map(function (d) {
       var when = d.date && d.date !== "—" ? "spotted at " + d.time + ", " + d.date : "spotted at " + d.time;
@@ -948,22 +1347,42 @@
     });
   }
   function createAlertForPlate(plate) {
-    if (!isLive()) { document.getElementById("alertFormHint").textContent = "Backend not running \u2014 double-click run.bat first."; return; }
+    if (!isLive()) { showToast("Connect to the backend before creating an alert."); return; }
     fetchJson("/api/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alert_type: "watchlist", message: "Watchlist \u2014 spotted on " + state.accessCam, plate_text: plate }) })
-      .then(function () { deleteDetection(plate); document.getElementById("alertFormHint").textContent = "Alert created — plate moved to Alerts."; })
-      .catch(function () { document.getElementById("alertFormHint").textContent = "Create failed."; });
+      .then(function () { showToast("Alert created for " + plate + "."); showView("alerts"); return connectBackend(true); })
+      .catch(function (error) { showToast("Could not create alert: " + error.message); });
   }
   function deleteDetection(plate) {
     if (!isLive()) return;
+    if (!window.confirm("Delete every detection record for " + plate + "? This cannot be undone.")) return;
     fetchJson("/api/detections/plate/" + encodeURIComponent(plate), { method: "DELETE" })
-      .then(function () { return connectBackend(true); })
-      .catch(function () { });
+      .then(function () { showToast("Detection records for " + plate + " deleted."); return connectBackend(true); })
+      .catch(function (error) { showToast("Could not delete records: " + error.message); });
   }
   function deleteAllDetections() {
     if (!isLive()) return;
+    if (!window.confirm("Delete all detection records? This cannot be undone.")) return;
     fetchJson("/api/detections", { method: "DELETE" })
-      .then(function () { return connectBackend(true); })
-      .catch(function () { });
+      .then(function () { showToast("All detection records deleted."); return connectBackend(true); })
+      .catch(function (error) { showToast("Could not delete records: " + error.message); });
+  }
+  function loadMoreDetections() {
+    if (!isLive() || live.loadingMore || live.detections.length >= (live.totalDetections || 0)) return;
+    live.loadingMore = true;
+    drawRows();
+    fetchJson("/api/detections?limit=200&offset=" + live.detections.length).then(function (data) {
+      var next = asArray(data, ["detections"]).map(function (item, index) {
+        return normalizeDetection(item, live.detections.length + index);
+      });
+      live.detections = live.detections.concat(next);
+      live.totalDetections = Number(data.total_detections);
+      live.endpointStatus.detections = true;
+    }).catch(function (error) {
+      showToast("Could not load additional records: " + error.message);
+    }).then(function () {
+      live.loadingMore = false;
+      drawAll();
+    });
   }
   function drawAll() {
     drawStatus(); drawRegionMeta(); drawCamPills(); drawStats(); drawCharts(); drawRows();
@@ -981,21 +1400,50 @@
   function alertItemHtml(a) {
     var plate = pick(a, ["plate_text", "plate", "plate_number"]) || "—";
     var reason = pick(a, ["message", "reason", "note", "description"]) || pick(a, ["alert_type"]) || "Alert";
+    var type = pick(a, ["alert_type"]) || "Alert";
     var status = String(pick(a, ["status", "state"]) || "active").toLowerCase();
     var created = pick(a, ["created_at", "timestamp", "time"]) || "";
+    var cameraId = pick(a, ["camera_id"]);
     var id = pick(a, ["id", "alert_id"]) || "";
     var badge = status === "resolved" ? "resolved" : (status === "acknowledged" ? "ack" : "active");
     var btn = "";
-    if (id && status === "active") btn = '<button type="button" class="btn secondary" style="margin-top:8px;min-height:36px;padding:6px 12px" data-alert-ack="' + esc(id) + '">Acknowledge</button>';
-    else if (id && status === "acknowledged") btn = '<button type="button" class="btn secondary" style="margin-top:8px;min-height:36px;padding:6px 12px" data-alert-resolve="' + esc(id) + '">Mark resolved</button>';
-    if (id) btn += ' <button type="button" class="btn secondary" style="margin-top:8px;min-height:36px;padding:6px 12px" data-alert-del="' + esc(id) + '">Remove</button>';
+    if (id && status === "active") btn = '<button type="button" class="btn secondary" data-alert-ack="' + esc(id) + '">Acknowledge</button>';
+    else if (id && status === "acknowledged") btn = '<button type="button" class="btn secondary" data-alert-resolve="' + esc(id) + '">Resolve alert</button>';
+    if (id) btn += '<button type="button" class="btn danger" data-alert-del="' + esc(id) + '">Delete</button>';
+    if (id) btn += '<button type="button" class="btn secondary" data-alert-detail="' + esc(id) + '">Details</button>';
     return '<li class="alert-item"><div class="a-top"><span class="a-plate">' + esc(plate) + '</span><span class="badge ' + badge + '">' + esc(status) + '</span></div>' +
       '<p class="a-reason">' + esc(reason) + '</p>' +
-      (created ? '<p class="a-meta">' + esc(created) + (id ? ' · #' + esc(id) : '') + '</p>' : '') + btn + '</li>';
+      '<details class="alert-details"><summary>Alert details</summary><p class="a-meta">Type: ' + esc(type) + (cameraId ? ' · Camera: ' + esc(cameraId) : '') + (created ? ' · ' + esc(created) : '') + (id ? ' · ID ' + esc(id) : '') + '</p></details>' +
+      (btn ? '<div class="alert-actions">' + btn + '</div>' : '') + '</li>';
+  }
+  function wireAlertActions(container) {
+    container.querySelectorAll("[data-alert-ack]").forEach(function (button) {
+      button.addEventListener("click", function () { patchAlert(button.getAttribute("data-alert-ack"), "acknowledged"); });
+    });
+    container.querySelectorAll("[data-alert-resolve]").forEach(function (button) {
+      button.addEventListener("click", function () { patchAlert(button.getAttribute("data-alert-resolve"), "resolved"); });
+    });
+    container.querySelectorAll("[data-alert-del]").forEach(function (button) {
+      button.addEventListener("click", function () { deleteAlert(button.getAttribute("data-alert-del")); });
+    });
+    container.querySelectorAll("[data-alert-detail]").forEach(function (button) {
+      button.addEventListener("click", function () { openAlertDetail(button.getAttribute("data-alert-detail")); });
+    });
+  }
+  function openAlertDetail(id) {
+    var alert = live.alerts.filter(function (item) { return String(pick(item, ["id", "alert_id"])) === String(id); })[0];
+    if (!alert) { showToast("That alert is no longer available. Refresh the alert list."); return; }
+    document.getElementById("drawerPlate").textContent = pick(alert, ["plate_text", "plate", "plate_number"]) || "No plate linked";
+    document.getElementById("drawerStatus").textContent = pick(alert, ["status", "state"]) || "active";
+    document.getElementById("drawerType").textContent = pick(alert, ["alert_type"]) || "Alert";
+    document.getElementById("drawerCamera").textContent = pick(alert, ["camera_id"]) || "Not specified";
+    document.getElementById("drawerCreated").textContent = pick(alert, ["created_at", "timestamp", "time"]) || "Not available";
+    document.getElementById("drawerMessage").textContent = pick(alert, ["message", "reason", "description"]) || "No additional message.";
+    document.getElementById("alertDrawer").showModal();
   }
   function trackAlertsInner(plate) {
     var list = alertsForPlate(plate);
-    var html = '<h3>Alerts for this plate <span class="count">' + list.length + ' · GET /api/alerts · filtered by plate</span></h3>';
+    var html = '<h3>Alerts for this plate <span class="count">' + list.length + ' linked alert' + (list.length === 1 ? '' : 's') + '</span></h3>';
     if (!list.length) {
       html += '<p class="none">No alerts raised for <strong>' + esc(plate) + '</strong>. You can create one with the button below.</p>';
       return html;
@@ -1005,15 +1453,7 @@
   function wireTrackResult() {
     var box = document.getElementById("trajResult");
     if (!box) return;
-    box.querySelectorAll("[data-alert-ack]").forEach(function (btn) {
-      btn.addEventListener("click", function () { patchAlert(btn.getAttribute("data-alert-ack"), "acknowledged"); });
-    });
-    box.querySelectorAll("[data-alert-resolve]").forEach(function (btn) {
-      btn.addEventListener("click", function () { patchAlert(btn.getAttribute("data-alert-resolve"), "resolved"); });
-    });
-    box.querySelectorAll("[data-alert-del]").forEach(function (btn) {
-      btn.addEventListener("click", function () { deleteAlert(btn.getAttribute("data-alert-del")); });
-    });
+    wireAlertActions(box);
     box.querySelectorAll("[data-match-plate]").forEach(function (btn) {
       btn.addEventListener("click", function () { loadTrajectory(btn.getAttribute("data-match-plate")); });
     });
@@ -1021,9 +1461,11 @@
       btn.addEventListener("click", function () {
         var plate = btn.getAttribute("data-plate");
         if (btn.getAttribute("data-act") === "feed") {
+          showView("records");
           state.query = plate; document.getElementById("searchInput").value = plate; drawRows();
           document.getElementById("rows").scrollIntoView({ behavior: "smooth", block: "start" });
         } else if (btn.getAttribute("data-act") === "watch") {
+          showView("alerts");
           document.getElementById("alertPlateInput").value = plate;
           document.getElementById("alertReasonInput").focus();
           document.getElementById("createAlertBtn").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1059,7 +1501,7 @@
       route + list +
       '<div class="track-alerts" id="trackAlerts" data-plate="' + esc(plate) + '">' + trackAlertsInner(plate) + '</div>' +
       '<div class="track-actions">' +
-        '<button type="button" class="btn secondary" data-act="feed" data-plate="' + esc(plate) + '">Show in feed below</button>' +
+        '<button type="button" class="btn secondary" data-act="feed" data-plate="' + esc(plate) + '">Show matching records</button>' +
         '<button type="button" class="btn secondary" data-act="watch" data-plate="' + esc(plate) + '">Create alert for this plate</button>' +
       '</div>';
     wireTrackResult();
@@ -1073,7 +1515,7 @@
         '<div class="match-list">' + matches.map(function (p) { return '<button type="button" data-match-plate="' + esc(p) + '">' + esc(p) + '</button>'; }).join("") + '</div>';
     } else {
       html += '<p style="margin:12px 0 0;color:var(--ink-2);font-size:14px"><strong style="color:var(--ink)">No sightings found for ' + esc(plate) + '.</strong><br>' +
-        'The trajectory endpoint and the live feed have no record of this plate yet. Check the spelling, or tap Start Camera and hold the plate up to the camera first.</p>';
+        'The trajectory service and the loaded detection records have no sighting for this plate yet. Check the registration and try again.</p>';
     }
     html += '<div class="track-alerts" id="trackAlerts" data-plate="' + esc(plate) + '">' + trackAlertsInner(plate) + '</div>';
     box.innerHTML = html;
@@ -1083,11 +1525,12 @@
     opts = opts || {};
     var plate = String(plateRaw != null ? plateRaw : document.getElementById("trajInput").value || "").replace(/\s+/g, "").toUpperCase();
     if (!plate) { document.getElementById("trajInput").focus(); return; }
+    showView("search");
     document.getElementById("trajInput").value = plate;
     if (!opts.noScroll) document.getElementById("trackerPanel").scrollIntoView({ behavior: "smooth", block: "start" });
     if (!isLive()) {
       document.getElementById("trajSource").textContent = "";
-      document.getElementById("trajResult").innerHTML = '<p style="margin:0;color:var(--ink-2);font-size:14px">Backend not running — double-click run.bat.</p>';
+      document.getElementById("trajResult").innerHTML = '<p style="margin:0;color:var(--ink-2);font-size:14px">Backend unavailable. Reconnect before searching vehicle history.</p>';
       return;
     }
     document.getElementById("trajResult").innerHTML = '<p style="margin:0;color:var(--ink-2);font-size:13.5px">Tracking ' + esc(plate) + ' — calling GET /api/vehicles/' + esc(plate) + '/trajectory…</p>';
@@ -1109,12 +1552,17 @@
       steps.sort(function (a, b) { return a.time.localeCompare(b.time); });
       drawTrajectorySteps(plate, steps, "");
       if (!opts.noSync) { state.query = plate; document.getElementById("searchInput").value = plate; drawRows(); }
-    }).catch(function () {
+    }).catch(function (error) {
       var steps = stepsForPlate(plate, allDetections());
       if (!steps.length) {
         var seen2 = {}, matches2 = [];
         allDetections().forEach(function (d) { if (d.plate_text.indexOf(plate) !== -1 && !seen2[d.plate_text]) { seen2[d.plate_text] = true; matches2.push(d.plate_text); } });
-        drawTrackNotFound(plate, matches2);
+        if (error && String(error.message).indexOf("HTTP 404") === -1) {
+          document.getElementById("trajSource").textContent = "";
+          document.getElementById("trajResult").innerHTML = '<p class="chart-empty">Vehicle search failed: ' + esc(error.message) + '. Check the API connection and try again.</p>';
+        } else {
+          drawTrackNotFound(plate, matches2);
+        }
         return;
       }
       drawTrajectorySteps(plate, steps, "");
@@ -1127,15 +1575,16 @@
     var o = opts || {}; o.signal = ctrl.signal;
     return fetch(API_BASE + path, o).then(function (r) {
       clearTimeout(timer);
-      if (!r.ok) throw new Error("HTTP " + r.status);
+      if (!r.ok) throw new Error("HTTP " + r.status + (r.statusText ? " " + r.statusText : ""));
       return r.json();
     }).catch(function (e) { clearTimeout(timer); throw e; });
   }
   function connectBackend(silent) {
-    live.connecting = true; drawStatus();
+    live.connecting = true; drawAll();
     var today = new Date();
     var weekAgo = new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000);
     var jobs = [
+      ["api", "/"],
       ["summary", "/api/analytics/summary"],
       ["cameras", "/api/analytics/cameras"],
       ["camlist", "/api/cameras"],
@@ -1146,41 +1595,74 @@
     ];
     var results = {};
     return Promise.all(jobs.map(function (j) {
-      return fetchJson(j[1]).then(function (data) { results[j[0]] = data; live.endpointStatus[j[0]] = true; }).catch(function () { live.endpointStatus[j[0]] = false; });
+      return fetchJson(j[1]).then(function (data) {
+        results[j[0]] = data;
+        live.endpointStatus[j[0]] = true;
+        delete live.endpointErrors[j[0]];
+      }).catch(function (error) {
+        live.endpointStatus[j[0]] = false;
+        live.endpointErrors[j[0]] = error && error.message ? error.message : "Request failed";
+      });
     })).then(function () {
-      var gotCore = live.endpointStatus.summary || live.endpointStatus.detections;
       live.connecting = false;
-      if (!gotCore) {
-        live.connected = false; live.summary = null; live.hourly = null; live.daily = null;
-        live.detections = []; live.cameras = null; live.alerts = [];
-        live.pipelineControl = false; live.pipelineRunning = false;
-        updateCamStatus();
-        drawAll();
-        return false;
-      }
-      live.connected = true; live.lastFetch = new Date().toLocaleTimeString();
-      if (results.summary) live.summary = results.summary;
+      live.connected = Object.keys(live.endpointStatus).some(function (key) { return live.endpointStatus[key] === true; });
+      live.lastFetch = live.connected ? new Date().toLocaleTimeString() : null;
+      live.summary = results.summary || null;
       var camArr = [];
       if (results.cameras) camArr = camArr.concat(asArray(results.cameras, ["camera_analytics", "cameras"]).map(normalizeCamera));
       if (results.camlist) camArr = camArr.concat(asArray(results.camlist, ["cameras"]).map(normalizeCamera));
       if (camArr.length) {
         var byId = {};
-        camArr.forEach(function (c) { byId[c.id] = c; });
+        camArr.forEach(function (c) {
+          var existing = byId[c.id];
+          if (existing) {
+            if (c.count == null) c.count = existing.count;
+            if (c.online == null) c.online = existing.online;
+            if (!c.area) c.area = existing.area;
+            if (c.lat == null) c.lat = existing.lat;
+            if (c.lng == null) c.lng = existing.lng;
+          }
+          byId[c.id] = c;
+        });
         live.cameras = Object.keys(byId).map(function (k) { return byId[k]; });
       } else {
         live.cameras = null;
       }
-      if (results.detections) live.detections = asArray(results.detections).map(normalizeDetection);
-      if (results.alerts) live.alerts = asArray(results.alerts, ["alerts"]);
-      if (results.hourly) live.hourly = results.hourly;
-      if (results.daily) live.daily = results.daily;
+      if (results.detections) {
+        live.detections = asArray(results.detections).map(normalizeDetection);
+        live.totalDetections = Number(results.detections.total_detections);
+      } else {
+        live.detections = [];
+        live.totalDetections = null;
+      }
+      live.alerts = results.alerts ? asArray(results.alerts, ["alerts"]) : [];
+      live.hourly = results.hourly || null;
+      live.daily = results.daily || null;
+      var cameras = mergedCameras();
+      if (!cameras.some(function (camera) { return camera.id === state.accessCam; }) && cameras.length) {
+        state.accessCam = cameras[0].id;
+        state.cam = "ALL";
+      }
+      if (!live.connected) {
+        live.pipelineControl = false;
+        live.pipelineRunning = false;
+        live.endpointStatus.pipeline = false;
+        updateCamStatus();
+        drawAll();
+        return false;
+      }
       return fetchJson("/api/pipeline/status").then(function (data) {
+        live.endpointStatus.pipeline = true;
+        delete live.endpointErrors.pipeline;
         live.pipelineControl = true;
         live.pipelineRunning = !!data.running;
+        live.pipelineCamera = data.camera_id || null;
         updateCamStatus();
         drawAll();
         return true;
       }).catch(function () {
+        live.endpointStatus.pipeline = false;
+        live.endpointErrors.pipeline = "Unavailable";
         live.pipelineControl = false; live.pipelineRunning = false;
         updateCamStatus();
         drawAll();
@@ -1191,46 +1673,53 @@
   function createAlert() {
     var plate = document.getElementById("alertPlateInput").value.replace(/\s+/g, "").toUpperCase();
     var reason = document.getElementById("alertReasonInput").value.trim();
-    if (!isLive()) { document.getElementById("alertFormHint").textContent = "Backend not running — double-click run.bat first."; return; }
+    if (!isLive()) { document.getElementById("alertFormHint").textContent = "Backend unavailable. Reconnect before creating an alert."; return; }
     if (!plate) { document.getElementById("alertFormHint").textContent = "Enter a plate first."; return; }
     fetchJson("/api/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alert_type: "watchlist", message: reason || "Watchlist", plate_text: plate }) })
       .then(function () { document.getElementById("alertFormHint").textContent = "Alert created for " + plate + ". Refreshing…"; return connectBackend(true); })
-      .catch(function (e) { document.getElementById("alertFormHint").textContent = "Create failed."; });
+      .then(function () { document.getElementById("alertPlateInput").value = ""; document.getElementById("alertReasonInput").value = ""; })
+      .catch(function (e) { document.getElementById("alertFormHint").textContent = "Create failed: " + e.message; });
   }
   function patchAlert(id, nextStatus) {
     fetchJson("/api/alerts/" + encodeURIComponent(id), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) })
-      .then(function () { return connectBackend(true); })
-      .catch(function () { document.getElementById("alertFormHint").textContent = "Update failed."; });
+      .then(function () { showToast("Alert status updated."); return connectBackend(true); })
+      .catch(function (error) { showToast("Could not update alert: " + error.message); });
   }
   function deleteAlert(id) {
-    if (!id) return;
+    if (!id || !window.confirm("Delete this alert? This cannot be undone.")) return;
     fetchJson("/api/alerts/" + encodeURIComponent(id), { method: "DELETE" })
-      .then(function () { return connectBackend(true); })
-      .catch(function () { document.getElementById("alertFormHint").textContent = "Remove failed — restart the backend with the new main.py first."; });
+      .then(function () { showToast("Alert deleted."); return connectBackend(true); })
+      .catch(function (error) { showToast("Could not delete alert: " + error.message); });
   }
 
   function startCamera() {
     var el = document.getElementById("camStatus");
-    if (!isLive()) { el.textContent = "Backend not running — double-click run.bat."; return; }
+    if (!isLive()) { el.textContent = "Backend unavailable. Reconnect before starting the pipeline."; return; }
     el.textContent = "Starting…";
     fetchJson("/api/pipeline/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ camera_id: state.accessCam }) }).then(function (data) {
       live.pipelineRunning = !!(data && data.running);
-      if (data && data.camera_id && data.camera_id !== state.accessCam) { el.textContent = "Already running on " + data.camera_id + " \u2014 stop it first to change camera."; }
-      else { el.textContent = live.pipelineRunning ? "Camera running \u2014 " + state.accessCam + " \u00b7 " + camById(state.accessCam).name : "Did not start."; }
+      live.pipelineControl = true;
+      live.endpointStatus.pipeline = true;
+      live.pipelineCamera = data && data.camera_id || null;
+      if (data && data.error) { el.textContent = data.error; showToast(data.error); }
+      else if (data && data.camera_id && data.camera_id !== state.accessCam) { el.textContent = "Already running on " + data.camera_id + " — stop it first to change camera."; }
+      else { el.textContent = live.pipelineRunning ? "Pipeline running — " + state.accessCam + " · " + camById(state.accessCam).name : "Pipeline did not start."; }
       updateCamStatus();
     }).catch(function (e) {
       live.pipelineRunning = false;
-      el.textContent = String(e.message).indexOf("404") !== -1 ? "Add pipeline_control.py first." : "Backend not running — double-click run.bat.";
+      el.textContent = "Could not start pipeline: " + e.message;
+      showToast(el.textContent);
     });
   }
   function stopCamera() {
     var el = document.getElementById("camStatus");
-    if (!isLive()) { live.pipelineRunning = false; el.textContent = "Camera stopped."; return; }
+    if (!isLive()) { el.textContent = "Backend unavailable. Reconnect before stopping the pipeline."; return; }
     fetchJson("/api/pipeline/stop", { method: "POST" }).then(function (data) {
       live.pipelineRunning = !!(data && data.running);
-      el.textContent = live.pipelineRunning ? "Still running." : "Camera stopped.";
+      live.pipelineCamera = data && data.camera_id || null;
+      el.textContent = live.pipelineRunning ? "Pipeline is still running." : "Pipeline stopped.";
       updateCamStatus();
-    }).catch(function () { el.textContent = "Camera stopped."; });
+    }).catch(function (error) { el.textContent = "Could not stop pipeline: " + error.message; showToast(el.textContent); });
   }
 
   function initMap() {
@@ -1261,25 +1750,38 @@
   }
   function drawMapMarkers() {
     if (!map || typeof L === "undefined") return;
-    mergedCameras().forEach(function (c) {
+    var cameras = mergedCameras();
+    var cameraIds = {};
+    cameras.forEach(function (camera) { cameraIds[camera.id] = true; });
+    Object.keys(markers).forEach(function (id) {
+      if (!cameraIds[id]) {
+        map.removeLayer(markers[id]);
+        delete markers[id];
+      }
+    });
+    cameras.forEach(function (c) {
       if (c.lat === undefined || c.lng === undefined) return;
       var sel = state.cam === c.id ? " sel" : "";
-      var icon = L.divIcon({ className: "", html: '<div class="map-pin ' + (c.online ? "on" : "off") + sel + '"></div>', iconSize: [22, 22], iconAnchor: [11, 22] });
+      var statusClass = c.online === true ? "on" : (c.online === false ? "off" : "");
+      var icon = L.divIcon({ className: "", html: '<div class="map-pin ' + statusClass + sel + '"></div>', iconSize: [22, 22], iconAnchor: [11, 22] });
       if (markers[c.id]) {
         markers[c.id].setIcon(icon);
+        markers[c.id].setPopupContent("<b>" + esc(c.name) + "</b><br>" + esc(c.id) + " · " + (c.online === true ? "Online" : (c.online === false ? "Offline" : "Status unavailable")));
       } else {
         var m = L.marker([c.lat, c.lng], { icon: icon }).addTo(map);
-        m.bindPopup("<b>" + esc(c.name) + "</b><br>" + esc(c.id) + " · " + (c.online ? "Online" : "Offline"));
+        m.bindPopup("<b>" + esc(c.name) + "</b><br>" + esc(c.id) + " · " + (c.online === true ? "Online" : (c.online === false ? "Offline" : "Status unavailable")));
         m.on("click", function () { setCameraFilter(c.id); });
         markers[c.id] = m;
       }
     });
-    document.getElementById("mapCount").textContent = state.cam !== "ALL" ? state.cam : mergedCameras().length + " cameras";
+    document.getElementById("mapCount").textContent = isLive() && live.cameras
+      ? mergedCameras().length + " registered cameras"
+      : "Camera locations unavailable";
   }
   function setCameraFilter(id) {
     state.cam = id;
     if (id !== "ALL") {
-      var cam = camById(id);
+      var cam = mergedCameras().filter(function (camera) { return camera.id === id; })[0] || camById(id);
       if (cam.region) state.region = cam.region;
       state.accessCam = id;
     }
@@ -1287,41 +1789,88 @@
   }
   function setRegion(region) {
     state.region = region; state.query = "";
+    state.cam = "ALL";
     document.getElementById("searchInput").value = "";
     var first = mergedCameras().filter(function (c) { return c.region === region; })[0];
-    if (first) { state.accessCam = first.id; state.cam = first.id; }
+    if (first) state.accessCam = first.id;
     drawAll();
     if (map) map.setView(REGIONS[region].centre, 11);
   }
 
-  document.getElementById("searchInput").addEventListener("input", function () { state.query = this.value; drawRows(); });
-  document.getElementById("searchInput").addEventListener("keydown", function (e) { if (e.key === "Enter" && this.value.trim()) { e.preventDefault(); loadTrajectory(this.value); } });
+  document.querySelectorAll("[data-view-target]").forEach(function (button) {
+    button.addEventListener("click", function () { showView(button.getAttribute("data-view-target")); });
+  });
+  document.getElementById("sidebarToggle").addEventListener("click", function () {
+    var shell = document.querySelector(".app-shell");
+    var collapsed = shell.classList.toggle("sidebar-collapsed");
+    this.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
+    this.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  });
+  document.getElementById("searchInput").addEventListener("input", function () {
+    state.query = this.value;
+    drawRows();
+  });
+  document.getElementById("searchInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && this.value.trim()) {
+      e.preventDefault();
+      loadTrajectory(this.value);
+    }
+  });
   document.querySelectorAll(".region-option").forEach(function (btn) {
     btn.addEventListener("click", function () { setRegion(btn.getAttribute("data-region")); });
   });
   document.getElementById("refreshBtn").addEventListener("click", function () { connectBackend(false); });
-  document.getElementById("runBtn").addEventListener("click", function () {
-    document.getElementById("localMsg").textContent = "Double-click run.bat.";
-  });
-  document.getElementById("stopBtn").addEventListener("click", function () {
-    document.getElementById("localMsg").textContent = "Double-click stop.bat.";
-  });
   document.getElementById("showAllBtn").addEventListener("click", function () { setCameraFilter("ALL"); });
   document.getElementById("clearAllBtn").addEventListener("click", function () { deleteAllDetections(); });
+  document.getElementById("loadMoreBtn").addEventListener("click", loadMoreDetections);
   document.getElementById("trajBtn").addEventListener("click", function () { loadTrajectory(); });
   document.getElementById("trajInput").addEventListener("keydown", function (e) { if (e.key === "Enter") loadTrajectory(); });
   document.getElementById("createAlertBtn").addEventListener("click", createAlert);
   document.getElementById("startCamBtn").addEventListener("click", startCamera);
   document.getElementById("stopCamBtn").addEventListener("click", stopCamera);
   document.getElementById("camSelectBtn").addEventListener("click", function (e) { e.stopPropagation(); toggleCamDropdown(); });
+  document.getElementById("closeAlertDrawer").addEventListener("click", function () { document.getElementById("alertDrawer").close(); });
+  document.getElementById("alertDrawer").addEventListener("click", function (event) {
+    if (event.target === this) this.close();
+  });
+  document.querySelectorAll("[data-alert-filter]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.alertFilter = button.getAttribute("data-alert-filter");
+      drawAlerts();
+    });
+  });
+  document.getElementById("alertSearch").addEventListener("input", function () {
+    state.alertQuery = this.value;
+    drawAlerts();
+  });
+  document.querySelectorAll("[data-refresh-health]").forEach(function (button) {
+    button.addEventListener("click", function () { connectBackend(false); });
+  });
+  document.getElementById("settingsForm").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var hint = document.getElementById("settingsHint");
+    try {
+      var url = new URL(document.getElementById("apiBaseInput").value.trim());
+      if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Use an HTTP or HTTPS API URL.");
+      if (url.search || url.hash) throw new Error("The API URL cannot include a query or fragment.");
+      API_BASE = url.href.replace(/\/+$/, "");
+      localStorage.setItem("flowsenseApiBase", API_BASE);
+      hint.textContent = "Saved. Checking " + API_BASE + "…";
+      connectBackend(false);
+    } catch (error) {
+      hint.textContent = error.message;
+    }
+  });
   document.addEventListener("click", function (e) { var d = document.getElementById("camDropdown"); if (d && !d.contains(e.target)) closeCamDropdown(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeCamDropdown(); });
 
+  document.getElementById("apiBaseInput").value = API_BASE;
   fillCamSelect();
   initMap();
+  showView("dashboard");
   drawAll();
   connectBackend(true);
-  setInterval(function () { if (isLive()) connectBackend(true); }, 20000);
+  setInterval(function () { if (isLive() && !live.connecting) connectBackend(true); }, 20000);
 </script>
 </body>
 </html>

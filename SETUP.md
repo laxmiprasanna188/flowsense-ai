@@ -139,11 +139,12 @@ Babblu model again, so do not run `setup.bat` again after swapping
 
 ## Step 7 — Open the dashboard
 
-Double-click `dashboard\dashboard.html` in the repo. Tap **Connect to
-backend** — it tries your laptop backend at `http://localhost:8000`
-(make sure Step 5 is still running). The two big cards switch Odisha (3 Bhubaneswar cameras) and
-Hyderabad (8 Hyderabad cameras); **Track any plate** shows that
-plate's track and its alerts together.
+Double-click `dashboard\dashboard.html` in the repo. It connects to
+your laptop backend at `http://localhost:8000` (make sure Step 5 is
+still running). Use the sidebar to switch between the live overview,
+detection records, camera network and pipeline controls, analytics,
+vehicle search, alerts, health, and API connection settings. City
+selection filters city-specific camera and detection views.
 
 ## Every time after this (2-command rerun)
 

@@ -20,10 +20,11 @@ Square, HYD03 Kukatpally).
 - `anpr-backend/` — everything: FastAPI app in `app/`, pipeline in
   `app/yolo_pipeline.py`, setup and run docs in `README.md` and
   `PIPELINE.md`, dependencies in `requirements.txt`.
-- `dashboard/dashboard.html` — the dashboard: one static file, no
-  build step. Big Odisha / Hyderabad cards, map with 11 camera pins,
-  stats, "Track any plate" (track + alerts together). Opens against
-  the laptop backend at `http://localhost:8000`.
+- `dashboard/dashboard.html` — the frontend: one static file, no
+  separate build step. In-page Dashboard, Detection Records, Camera
+  Network, Analytics, Vehicle Search, Alert Center, System Health, and
+  Settings sections. It connects to `http://localhost:8000` by default;
+  the API origin can be changed in Settings.
 - `run.bat` — starts the backend only. `stop.bat` — stops it.
 - `setup.bat` — one-click install: database, venv + install,
   `.env`, tables, and the plate model. Double-click it once.
