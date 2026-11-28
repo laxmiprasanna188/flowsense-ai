@@ -1,4 +1,5 @@
 from typing import Literal
+from datetime import datetime
 from pydantic import BaseModel, Field
 
 class DetectionCreate(BaseModel):
@@ -16,3 +17,16 @@ class AlertCreate(BaseModel):
 
 class AlertStatusUpdate(BaseModel):
     status: Literal["acknowledged", "resolved"]
+
+class WatchlistCreate(BaseModel):
+    plate_text: str
+    reason: str | None = None
+    camera_id: str | None = None
+
+class Watchlist(WatchlistCreate):
+    id: int
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

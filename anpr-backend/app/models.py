@@ -1,5 +1,5 @@
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, Index
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Index
 from datetime import datetime, timezone
 from app.database import Base
 
@@ -57,4 +57,18 @@ class Alert(Base):
     resolved_at = Column(
         DateTime(timezone=True),
         nullable=True
+    )
+
+
+class Watchlist(Base):
+    __tablename__ = "watchlist"
+
+    id = Column(Integer, primary_key=True, index=True)
+    plate_text = Column(String, nullable=False, unique=True, index=True)
+    reason = Column(String, nullable=True)
+    camera_id = Column(String, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc)
     )

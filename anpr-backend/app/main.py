@@ -1,20 +1,67 @@
-from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi import FastAPI, HTTPException, Depends, Query, Request
+from fastapi.responses import JSONResponse
 from datetime import datetime, timezone, date, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import func
 from uuid import uuid4
+import logging
+import sys
 
 from app.schemas import (
     DetectionCreate,
     AlertCreate,
-    AlertStatusUpdate
+    AlertStatusUpdate,
+    WatchlistCreate,
+    Watchlist as WatchlistSchema
 )
 from app.data import cameras
 from app.database import SessionLocal
-from app.models import Detection, Alert
-app = FastAPI()
+from app.models import Detection, Alert, Watchlist
+
+app = FastAPI(title="VisionTrack AI", version="1.0")
+
+# --- Logging setup ---
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    handlers=[logging.StreamHandler(sys.stdout)]
+)
+logger = logging.getLogger("anpr-backend")
+
+# --- Request logging middleware ---
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start = datetime.now()
+    response = await call_next(request)
+    duration = (datetime.now() - start).total_seconds() * 1000
+    logger.info(
+        "%s %s %s %dms",
+        request.method,
+        request.url.path,
+        response.status_code,
+        round(duration, 2)
+    )
+    return response
+
+# --- Global exception handler ---
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.error("Unhandled exception on %s %s: %s", request.method, request.url.path, exc, exc_info=True)
+    return JSONResponse(
+    status_code=500,
+    content={"error": "Internal server error"}
+)
+
+# --- Validation error handler ---
+@app.exception_handler(ValueError)
+async def value_error_handler(request: Request, exc: ValueError):
+    logger.warning("Validation error on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=400,
+        content={"error": "Validation error", "detail": str(exc)}
+    )
 
 
 # How long a repeat sighting counts as a duplicate (seconds).
@@ -129,6 +176,33 @@ def create_detection(
             status_code=500,
             detail="Could not store detection"
         )
+
+    # Auto-alert: check if this plate is on the watchlist
+    watchlist_matches = db.query(Watchlist).filter(
+        Watchlist.plate_text == plate_text.upper(),
+        Watchlist.is_active == True
+    ).all()
+
+    for watch_entry in watchlist_matches:
+        # Only create alert if no recent alert exists for this plate+camera
+        recent_alert = db.query(Alert).filter(
+            Alert.plate_text == plate_text.upper(),
+            Alert.camera_id == camera_id,
+            Alert.status == "active",
+            Alert.created_at >= datetime.now(timezone.utc) - timedelta(minutes=30)
+        ).first()
+
+        if not recent_alert:
+            alert = Alert(
+                alert_type="watchlist_match",
+                message=f"Flagged vehicle detected: {plate_text} at {camera_id}",
+                plate_text=plate_text.upper(),
+                camera_id=camera_id,
+                detection_event_id=new_detection.event_id,
+                status="active"
+            )
+            db.add(alert)
+            db.commit()
 
     return {
         "message": "Detection stored successfully",
@@ -559,6 +633,80 @@ def get_vehicle_trajectory(
         "timezone": "Asia/Kolkata",
         "trajectory": trajectory
     }
+
+
+@app.post("/api/watchlist")
+def create_watchlist_entry(
+    watchlist: WatchlistCreate,
+    db: Session = Depends(get_db)
+):
+    existing = db.query(Watchlist).filter(
+        Watchlist.plate_text == watchlist.plate_text.upper()
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=400,
+            detail="Plate already in watchlist"
+        )
+
+    new_entry = Watchlist(
+        plate_text=watchlist.plate_text.upper(),
+        reason=watchlist.reason,
+        camera_id=watchlist.camera_id
+    )
+    db.add(new_entry)
+    db.commit()
+    db.refresh(new_entry)
+    return {"message": "Added to watchlist", "data": new_entry}
+
+
+@app.get("/api/watchlist")
+def get_watchlist(db: Session = Depends(get_db)):
+    entries = db.query(Watchlist).all()
+    return {"total": len(entries), "entries": entries}
+
+
+@app.delete("/api/watchlist/{plate_text}")
+def remove_watchlist_entry(plate_text: str, db: Session = Depends(get_db)):
+    entry = db.query(Watchlist).filter(
+        Watchlist.plate_text == plate_text.upper()
+    ).first()
+    if not entry:
+        raise HTTPException(status_code=404, detail="Not found in watchlist")
+    db.delete(entry)
+    db.commit()
+    return {"message": "Removed from watchlist"}
+
+
+@app.get("/api/analytics/heatmap")
+def get_heatmap(db: Session = Depends(get_db)):
+    results = db.query(
+        Detection.camera_id,
+        func.count(Detection.id).label("count"),
+        func.avg(Detection.confidence).label("avg_confidence")
+    ).group_by(Detection.camera_id).all()
+
+    heatmap_data = []
+    for camera in cameras:
+        count = 0
+        avg_conf = 0
+        for cam_id, count_val, avg_val in results:
+            if cam_id == camera["camera_id"]:
+                count = count_val or 0
+                avg_conf = avg_val or 0
+                break
+        heatmap_data.append({
+            "camera_id": camera["camera_id"],
+            "camera_name": camera["name"],
+            "latitude": camera["latitude"],
+            "longitude": camera["longitude"],
+            "detection_count": count,
+            "average_confidence": round(avg_conf, 2)
+        })
+
+    return {"heatmap": heatmap_data}
+
+
 @app.post("/api/alerts")
 def create_alert(
     alert_data: AlertCreate,
@@ -569,6 +717,32 @@ def create_alert(
 
     if not alert_data.message.strip():
         raise HTTPException(status_code=400, detail="Alert message cannot be empty")
+
+    # Duplicate alert prevention: same plate + camera within 30 minutes
+    if alert_data.plate_text and alert_data.camera_id:
+        plate_upper = alert_data.plate_text.strip().upper()
+        camera_id = alert_data.camera_id.strip()
+        recent_alert = db.query(Alert).filter(
+            Alert.plate_text == plate_upper,
+            Alert.camera_id == camera_id,
+            Alert.status == "active",
+            Alert.created_at >= datetime.now(timezone.utc) - timedelta(minutes=30)
+        ).first()
+
+        if recent_alert:
+            return {
+                "message": "Duplicate alert ignored - same plate detected recently",
+                "duplicate": True,
+                "data": {
+                    "id": recent_alert.id,
+                    "alert_type": recent_alert.alert_type,
+                    "message": recent_alert.message,
+                    "plate_text": recent_alert.plate_text,
+                    "camera_id": recent_alert.camera_id,
+                    "status": recent_alert.status,
+                    "created_at": recent_alert.created_at,
+                }
+            }
 
     alert = Alert(
         alert_type=alert_data.alert_type.strip(),
