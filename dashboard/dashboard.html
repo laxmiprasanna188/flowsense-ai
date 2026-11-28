@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
-<title>FlowSense AI — Traffic Intelligence</title>
+<title>Detections Dashboard — Buildathon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -547,7 +547,7 @@
   <aside class="sidebar" aria-label="Main navigation">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17.5 8.5 6l3.5 8 3-5 5 8.5"/><path d="M3 21h18"/></svg></span>
-      <span class="brand-copy"><strong>FlowSense AI</strong><span>Traffic intelligence</span></span>
+      <span class="brand-copy"><strong>Buildathon</strong><span>Traffic intelligence</span></span>
     </div>
     <div class="nav-label">Workspace</div>
     <nav class="side-nav">
@@ -563,12 +563,12 @@
       <button class="nav-item" type="button" data-view-target="health"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M3 12h4l2.2-6 4.1 12 2.2-6H21"/><circle cx="12" cy="12" r="9"/></svg>System Health</button>
       <button class="nav-item" type="button" data-view-target="settings"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" transform="translate(-1 -1) scale(.92)"/></svg>Settings</button>
     </nav>
-    <div class="sidebar-foot"><strong>FlowSense operations</strong>Live traffic monitoring workspace</div>
+    <div class="sidebar-foot"><strong>Buildathon</strong>Live traffic monitoring workspace</div>
   </aside>
 
   <div class="workspace">
     <header class="topbar">
-      <div class="mobile-brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17.5 8.5 6l3.5 8 3-5 5 8.5"/><path d="M3 21h18"/></svg></span>FlowSense</div>
+      <div class="mobile-brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17.5 8.5 6l3.5 8 3-5 5 8.5"/><path d="M3 21h18"/></svg></span>Buildathon</div>
       <button class="icon-btn sidebar-toggle" type="button" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/><path d="M9 5v14"/></svg></button>
       <div class="top-page-title" id="topPageTitle">Dashboard</div>
       <label class="top-search">
@@ -605,16 +605,6 @@
             <button type="button" class="region-option" data-region="odisha" aria-pressed="false"><span class="region-option-top"><span class="region-state">Odisha</span><span class="region-check" aria-hidden="true">✓</span></span><span class="region-city">Bhubaneswar</span><span class="region-meta">Patia · Jaydev Vihar · KIIT Square</span><span class="region-foot"><span class="plate-badge">OD</span><span class="cam-badge" id="odishaCameraCount">Camera data unavailable</span></span></button>
           </div>
         </div>
-        <section class="stats" aria-label="Live detection summary">
-          <div class="stat"><p class="label">Total detections</p><p class="value" id="statVehicles">—</p><p class="note">Recognized events</p></div>
-          <div class="stat"><p class="label">Active cameras</p><p class="value" id="statOnline">—</p><p class="note" id="onlinePill">Waiting for camera status</p></div>
-          <div class="stat"><p class="label">Offline cameras</p><p class="value" id="statOffline">—</p><p class="note">From registered camera status</p></div>
-          <div class="stat"><p class="label">Active alerts</p><p class="value" id="statAlerts">—</p><p class="note" id="statAlertsNote">Current active alerts</p></div>
-          <div class="stat"><p class="label">Detections today</p><p class="value" id="statToday">—</p><p class="note">Available feed records</p></div>
-          <div class="stat"><p class="label">Unique plates</p><p class="value" id="statPlates">—</p><p class="note">In the current feed</p></div>
-          <div class="stat"><p class="label">Average confidence</p><p class="value" id="statAvg">—</p><p class="note">Recognized detections</p></div>
-          <div class="stat"><p class="label">High confidence</p><p class="value" id="statHigh">—</p><p class="note">77% and above</p></div>
-        </section>
         <div class="dashboard-grid">
           <div class="column">
             <section class="panel">
@@ -640,6 +630,16 @@
             </section>
           </div>
         </div>
+        <section class="stats" aria-label="Live detection summary">
+          <div class="stat"><p class="label">Total vehicles detected</p><p class="value" id="statVehicles">—</p><p class="note">Recognized events</p></div>
+          <div class="stat"><p class="label">Active cameras</p><p class="value" id="statOnline">—</p><p class="note" id="onlinePill">Waiting for camera status</p></div>
+          <div class="stat"><p class="label">Offline cameras</p><p class="value" id="statOffline">—</p><p class="note">From registered camera status</p></div>
+          <div class="stat"><p class="label">Active alerts</p><p class="value" id="statAlerts">—</p><p class="note" id="statAlertsNote">Current active alerts</p></div>
+          <div class="stat"><p class="label">Detections today</p><p class="value" id="statToday">—</p><p class="note">Available feed records</p></div>
+          <div class="stat"><p class="label">Plates recognized</p><p class="value" id="statPlates">—</p><p class="note">In the current feed</p></div>
+          <div class="stat"><p class="label">Average confidence</p><p class="value" id="statAvg">—</p><p class="note">Recognized detections</p></div>
+          <div class="stat"><p class="label">High confidence</p><p class="value" id="statHigh">—</p><p class="note">Recognized detections</p></div>
+        </section>
       </section>
 
       <section class="page-view" id="view-records" data-page-view="records" hidden>
@@ -719,7 +719,7 @@
         <section class="panel"><div class="panel-head"><h2>Backend connection</h2><span class="count">Local browser setting</span></div><form class="settings-form" id="settingsForm"><label for="apiBaseInput">API base URL<input type="url" id="apiBaseInput" placeholder="http://localhost:8000" required /></label><p>This changes only the dashboard connection target. It does not alter backend, authentication, or server configuration.</p><div><button class="btn" type="submit">Save and reconnect</button></div><p id="settingsHint" role="status"></p></form></section>
       </section>
 
-      <footer><span>FlowSense AI · Traffic monitoring workspace</span><span>Live data supplied by the configured FlowSense API</span></footer>
+      <footer><span>Buildathon · Traffic monitoring workspace</span><span>Live data supplied by the configured Buildathon API</span></footer>
     </main>
   </div>
 </div>
@@ -782,7 +782,7 @@
       }
     });
     var titles = { dashboard: "Dashboard", records: "Detection Records", cameras: "Camera Network", analytics: "Traffic Analytics", search: "Vehicle Search", alerts: "Alert Center", health: "System Health", settings: "Settings" };
-    document.getElementById("topPageTitle").textContent = titles[name] || "FlowSense AI";
+    document.getElementById("topPageTitle").textContent = titles[name] || "Buildathon";
     if (name === "cameras" && map) setTimeout(function () { map.invalidateSize(); drawMapMarkers(); }, 40);
     if (name === "health") updateHealth();
   }
@@ -864,7 +864,7 @@
     return mergedCameras().filter(function (c) { return c.region === state.region; });
   }
   var MIN_CONF = 0.77;
-  function allDetections() { return isLive() ? live.detections : []; }
+  function allDetections() { return isLive() ? live.detections.filter(function (d) { return d.confidence >= MIN_CONF; }) : []; }
   function regionDetections() {
     return allDetections().filter(function (d) { return regionOfDetection(d) === state.region; });
   }
@@ -1115,7 +1115,7 @@
     var activeAlerts = live.alerts.filter(function (a) { return String(pick(a, ["status", "state"]) || "active").toLowerCase() === "active"; }).length;
     document.getElementById("statAlerts").textContent = isLive() && live.endpointStatus.alerts !== false ? activeAlerts : "—";
     document.getElementById("statAlertsNote").textContent = isLive() && live.endpointStatus.alerts !== false ? "Require operator attention" : "Alert data unavailable";
-    document.getElementById("statVehicles").textContent = isLive() && live.totalDetections != null ? live.totalDetections : "—";
+    document.getElementById("statVehicles").textContent = isLive() ? dets.length : "—";
     document.getElementById("statPlates").textContent = isLive() && live.endpointStatus.detections !== false ? dedupePlates(dets).length : "—";
     var cameras = isLive() && live.cameras ? live.cameras : [];
     var online = cameras.filter(function (cam) { return cam.online === true; }).length;
@@ -1351,7 +1351,8 @@
   function createAlertForPlate(plate) {
     if (!isLive()) { showToast("Connect to the backend before creating an alert."); return; }
     fetchJson("/api/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alert_type: "watchlist", message: "Watchlist \u2014 spotted on " + state.accessCam, plate_text: plate }) })
-      .then(function () { showToast("Alert created for " + plate + "."); showView("alerts"); return connectBackend(true); })
+      .then(function () { return fetchJson("/api/detections/plate/" + encodeURIComponent(plate), { method: "DELETE" }).catch(function () { return null; }); })
+      .then(function () { showToast("Alert created for " + plate + " \u2014 plate moved to Alerts."); showView("alerts"); return connectBackend(true); })
       .catch(function (error) { showToast("Could not create alert: " + error.message); });
   }
   function deleteDetection(plate) {
