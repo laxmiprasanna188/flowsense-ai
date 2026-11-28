@@ -1,0 +1,37 @@
+# Buildathon — deploy to Render (free) from GitHub.
+# What this makes, all free:
+#   1. buildathon-backend  — the FastAPI backend (web service)
+#   2. buildathon-db       — Postgres database (1 GB, expires after 30 days)
+#   3. buildathon-dashboard — the dashboard (static site, open /dashboard.html)
+# No cloud camera: Start Camera only works on your laptop, where the
+# webcam and the plate model file live. Online you can view detections,
+# alerts, stats and the map. The backend does not load the heavy AI
+# libraries at startup — they only load when the camera pipeline runs.
+services:
+  - type: web
+    name: buildathon-backend
+    runtime: python
+    region: singapore
+    plan: free
+    rootDir: anpr-backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.create_tables && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: DATABASE_URL
+        fromDatabase:
+          name: buildathon-db
+          property: connectionString
+  - type: static
+    name: buildathon-dashboard
+    buildCommand: echo "no build step"
+    staticPublishPath: dashboard
+
+databases:
+  - name: buildathon-db
+    databaseName: buildathon
+    user: buildathon
+    region: singapore
+    plan: free
